@@ -1,0 +1,63 @@
+# 公共配置。环境差异放在 application-{dev,test,prod}.yml；连接信息与密钥只从环境变量读取，
+# 本地开发时写在被 git 忽略的 deploy/env/.env（模板见 deploy/env/.env.example）。
+spring:
+  application:
+    name: zhiduoxing-api
+  config:
+    # 在 apps/api 目录下启动时读取本地环境变量文件；文件不存在时忽略
+    import: optional:file:${ZDX_ENV_FILE:../../deploy/env/.env}[.properties]
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: jdbc:postgresql://${DB_HOST}:${DB_PORT}/${DB_NAME}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  data:
+    redis:
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT}
+      password: ${REDIS_PASSWORD:}
+  rabbitmq:
+    host: ${RABBITMQ_HOST}
+    port: ${RABBITMQ_PORT}
+    username: ${RABBITMQ_USERNAME}
+    password: ${RABBITMQ_PASSWORD}
+  flyway:
+    locations: classpath:db/migration
+    # 初始超级管理员由迁移 V2 按环境变量创建（API 设计 2.4），只在首次执行迁移时使用
+    placeholders:
+      init-super-admin-username: ${INIT_SUPER_ADMIN_USERNAME:}
+      init-super-admin-password: ${INIT_SUPER_ADMIN_PASSWORD:}
+  jackson:
+    # 时间点统一输出北京时间（API 设计 2.2），数据库仍以 timestamptz（UTC）存储
+    time-zone: Asia/Shanghai
+    default-property-inclusion: always
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+
+server:
+  port: ${SERVER_PORT:8080}
+  # 不向前端暴露错误详情（CLAUDE.md 后端规范 12）
+  error:
+    include-stacktrace: never
+    include-message: never
+
+mybatis-plus:
+  mapper-locations: classpath*:mapper/**/*.xml
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto
+
+springdoc:
+  api-docs:
+    path: /api/docs/openapi.json
+  swagger-ui:
+    path: /api/docs/swagger-ui.html
+
+logging:
+  pattern:
+    level: "%5p [%X{traceId:-}]"
