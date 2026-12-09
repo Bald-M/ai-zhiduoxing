@@ -526,6 +526,8 @@ CREATE TABLE interview_session_question (
     question_id         bigint      NOT NULL,
     subject_stage_id    bigint      NOT NULL,
     question_difficulty smallint    NOT NULL,
+    stem                text        NOT NULL,
+    reference_answer    text        NOT NULL,
     status              varchar(16) NOT NULL,
     follow_up_count     smallint    NOT NULL,
     score               smallint    NULL,
@@ -554,6 +556,8 @@ COMMENT ON TABLE  interview_session_question IS '一场面试抽中的主问题�
 COMMENT ON COLUMN interview_session_question.seq_no IS '主问题序号，从 1 开始';
 COMMENT ON COLUMN interview_session_question.subject_stage_id IS '抽题时题目所属学科阶段（快照），用于逐题展示和推荐课程';
 COMMENT ON COLUMN interview_session_question.question_difficulty IS '抽题时题目难度（快照）；与会话难度不同即为相邻难度补题';
+COMMENT ON COLUMN interview_session_question.stem IS '抽题时的题干（快照）；报告逐题结果按此展示，运营事后改题不影响';
+COMMENT ON COLUMN interview_session_question.reference_answer IS '抽题时的参考答案（快照）；与当时 AI 评分依据一致';
 COMMENT ON COLUMN interview_session_question.status IS 'PENDING 待作答、ASKING 问答中、ANSWERED 问答结束待评分、SCORED 已评分、UNANSWERED 面试结束时未作答（记 0 分）';
 COMMENT ON COLUMN interview_session_question.follow_up_count IS '实际追问轮数';
 COMMENT ON COLUMN interview_session_question.score IS 'AI 评分 0–100，含追问表现';
