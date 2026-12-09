@@ -1,0 +1,10 @@
+# 只格式化前端工程；后端由 Spotless 负责，文档与原型不参与
+apps/api/
+docs/
+prototype/
+scripts/
+assets/
+deploy/
+CLAUDE.md
+pnpm-lock.yaml
+**/dist/

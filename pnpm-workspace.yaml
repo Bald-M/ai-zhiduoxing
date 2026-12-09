@@ -1,0 +1,4 @@
+packages:
+  - apps/web-app
+  - apps/web-admin
+  - packages/*

@@ -1,0 +1,33 @@
+/* 管理后台主题：品牌色取自原型（主色 #0E7C5A、正文 #14231E），覆盖 Element Plus 变量 */
+:root {
+  --el-color-primary: #0e7c5a;
+  --el-color-primary-light-3: #56a38c;
+  --el-color-primary-light-5: #86beac;
+  --el-color-primary-light-7: #b7d8ce;
+  --el-color-primary-light-8: #cfe5de;
+  --el-color-primary-light-9: #e7f2ee;
+  --el-color-primary-dark-2: #0b6348;
+  --el-text-color-primary: #14231e;
+  --el-text-color-regular: #3a4843;
+  --el-text-color-secondary: #5c6a64;
+  --el-border-color: #dce2de;
+  --el-border-color-light: #e6ebe8;
+
+  --zdx-page-background: #f5f7f6;
+  --zdx-content-max-width: 1200px;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--zdx-page-background);
+  color: var(--el-text-color-primary);
+  font-family:
+    'PingFang SC',
+    'Microsoft YaHei',
+    -apple-system,
+    BlinkMacSystemFont,
+    'Helvetica Neue',
+    Arial,
+    sans-serif;
+}
