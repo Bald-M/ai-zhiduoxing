@@ -1,6 +1,6 @@
 -- =============================================================================
 -- AI-智多星 建表脚本
--- 版本：v0.1（草稿，待审核）    日期：2026-12-09
+-- 版本：v0.2（D1–D11 已确认）    日期：2026-12-09
 -- 数据库：PostgreSQL 15+（使用 UNIQUE NULLS NOT DISTINCT，需 15 及以上）
 -- 设计文档：docs/design/03.数据库设计.md
 --
@@ -421,7 +421,12 @@ CREATE TABLE practice_attempt (
     CONSTRAINT ck_practice_attempt_progress
         CHECK ((source = 'PRACTICE') = (progress_id IS NOT NULL AND round_no IS NOT NULL)),
     CONSTRAINT ck_practice_attempt_score CHECK (score IS NULL OR score BETWEEN 0 AND 100),
-    CONSTRAINT ck_practice_attempt_ai CHECK ((score IS NULL) = (ai_comment IS NULL))
+    CONSTRAINT ck_practice_attempt_ai CHECK ((score IS NULL) = (ai_comment IS NULL)),
+    -- 简答题作答（字符串）去空格后非空且不超过 1000 字
+    CONSTRAINT ck_practice_attempt_answer_length CHECK (
+        jsonb_typeof(answer) <> 'string'
+        OR (char_length(btrim(answer #>> '{}')) > 0 AND char_length(answer #>> '{}') <= 1000)
+    )
 );
 CREATE INDEX idx_practice_attempt_student_question ON practice_attempt (student_id, question_id, created_at DESC);
 CREATE INDEX idx_practice_attempt_progress ON practice_attempt (progress_id, round_no);
