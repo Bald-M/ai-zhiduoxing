@@ -1,0 +1,6 @@
+# 自动化测试：数据库、Redis、RabbitMQ 由 Testcontainers 启动并注入连接信息（架构 E6）
+spring:
+  flyway:
+    placeholders:
+      init-super-admin-username: test_admin
+      init-super-admin-password: TestAdmin123

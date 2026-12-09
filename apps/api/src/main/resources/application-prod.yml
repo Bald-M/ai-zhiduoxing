@@ -1,0 +1,6 @@
+# 生产：连接信息与密钥全部由部署环境变量注入
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
