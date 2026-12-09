@@ -3,8 +3,6 @@
 spring:
   application:
     name: zhiduoxing-api
-  profiles:
-    default: dev
   config:
     # 在 apps/api 目录下启动时读取本地环境变量文件；文件不存在时忽略
     import: optional:file:${ZDX_ENV_FILE:../../deploy/env/.env}[.properties]

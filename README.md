@@ -64,7 +64,7 @@ cd apps/api
 ./mvnw spring-boot:run
 ```
 
-- 默认使用 `dev` 配置，从 `deploy/env/.env` 读取连接信息。
+- 使用 `dev` 配置，从 `deploy/env/.env` 读取连接信息。
 - 首次启动时 Flyway 会自动执行迁移：建表并写入初始化数据，再按环境变量创建初始超级管理员。
 - 服务地址为 <http://localhost:8080>，健康检查是 <http://localhost:8080/api/health>。
 - 接口文档（仅非生产环境）：<http://localhost:8080/api/docs/swagger-ui.html>
@@ -93,5 +93,5 @@ Vite 开发服务器会把 `/api` 代理到 `http://localhost:8080`。打开首�
 
 ## 配置与环境
 
-- 后端配置分为三个环境：`dev`（默认）、`test`（自动化测试，中间件由 Testcontainers 提供）、`prod`（生产，关闭接口文档）。
+- 后端配置分为三个环境：`dev`、`test`（自动化测试，中间件由 Testcontainers 提供）、`prod`（生产，关闭接口文档）。`./mvnw spring-boot:run` 默认用 `dev`；在 IDE 中启动时设置 `SPRING_PROFILES_ACTIVE=dev`；部署时必须显式设置 `SPRING_PROFILES_ACTIVE=prod`。
 - 连接信息和密钥只通过环境变量注入，仓库里只提交不含真实值的模板 `deploy/env/.env.example`。

@@ -64,8 +64,8 @@
         </dependency>
         <dependency>
             <groupId>org.postgresql</groupId>
+            <!-- 编译期依赖：全局异常处理从 PSQLException 读取唯一约束名 -->
             <artifactId>postgresql</artifactId>
-            <scope>runtime</scope>
         </dependency>
         <dependency>
             <groupId>org.flywaydb</groupId>
@@ -137,6 +137,12 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+                <configuration>
+                    <!-- 只有 ./mvnw spring-boot:run 默认使用 dev；部署时必须显式指定 prod -->
+                    <profiles>
+                        <profile>dev</profile>
+                    </profiles>
+                </configuration>
             </plugin>
             <plugin>
                 <!-- 代码格式：mvn verify 时检查，./mvnw spotless:apply 自动格式化 -->

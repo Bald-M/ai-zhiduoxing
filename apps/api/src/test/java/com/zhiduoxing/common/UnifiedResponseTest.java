@@ -112,6 +112,48 @@ class UnifiedResponseTest {
     }
 
     @Test
+    void textInputIsTrimmedInBodyAndQuery() throws Exception {
+        mockMvc.perform(
+                        post("/api/app/probe/validation")
+                                .header("Authorization", bearer)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"name\":\"  智多星  \"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").value("智多星"));
+        mockMvc.perform(
+                        get("/api/app/probe/echo")
+                                .header("Authorization", bearer)
+                                .param("keyword", "  java "))
+                .andExpect(jsonPath("$.data").value("java"));
+    }
+
+    @Test
+    void unsupportedContentTypeIsClientError() throws Exception {
+        mockMvc.perform(
+                        post("/api/app/probe/validation")
+                                .header("Authorization", bearer)
+                                .contentType(MediaType.TEXT_PLAIN)
+                                .content("name"))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+    }
+
+    @Test
+    void registeredUniqueConstraintMapsToBusinessCode() throws Exception {
+        mockMvc.perform(post("/api/app/probe/duplicate-role").header("Authorization", bearer))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("ROLE_NAME_DUPLICATED"))
+                .andExpect(jsonPath("$.message").value("角色名已存在"));
+    }
+
+    @Test
+    void unregisteredUniqueConstraintIsInternalError() throws Exception {
+        mockMvc.perform(post("/api/app/probe/duplicate-permission").header("Authorization", bearer))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"));
+    }
+
+    @Test
     void timesAreSerializedInBeijingTime() throws Exception {
         mockMvc.perform(get("/api/app/probe/time").header("Authorization", bearer))
                 .andExpect(jsonPath("$.data").value("2026-12-08T14:20:00+08:00"));
