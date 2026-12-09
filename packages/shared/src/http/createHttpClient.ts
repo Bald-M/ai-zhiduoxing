@@ -32,6 +32,7 @@ export interface HttpClient {
 const NETWORK_ERROR_MESSAGE = '网络异常，请检查网络后重试'
 const TIMEOUT_MESSAGE = '请求超时，请稍后重试'
 const UNKNOWN_ERROR_MESSAGE = '系统繁忙，请稍后重试'
+const UNAUTHENTICATED_CODE = 'UNAUTHENTICATED'
 
 function isApiResponse(body: unknown): body is ApiResponse<unknown> {
   return typeof body === 'object' && body !== null && 'code' in body && 'message' in body
@@ -60,7 +61,7 @@ function toApiError(error: AxiosError): ApiError {
 
 /**
  * 创建对接后端统一响应结构的请求客户端：自动注入 Bearer 令牌，成功时直接返回 data，
- * 失败时抛出 ApiError；401 交给 onUnauthenticated，其余错误默认弹出全局提示（silent 可关闭）。
+ * 失败时抛出 ApiError；令牌失效（UNAUTHENTICATED）交给 onUnauthenticated，其余错误默认弹出全局提示（silent 可关闭）。
  */
 export function createHttpClient(options: HttpClientOptions): HttpClient {
   const instance = axios.create({
@@ -76,24 +77,34 @@ export function createHttpClient(options: HttpClientOptions): HttpClient {
     return config
   })
 
+  /** 令牌失效走 onUnauthenticated；其余 401（如登录时账号或密码错误）按普通错误提示。 */
+  function handleError(apiError: ApiError, silent: boolean | undefined): Promise<never> {
+    if (apiError.code === UNAUTHENTICATED_CODE) {
+      options.onUnauthenticated(apiError)
+    } else if (!silent) {
+      options.notifyError(apiError)
+    }
+    return Promise.reject(apiError)
+  }
+
   instance.interceptors.response.use(
     (response) => {
       const body = response.data
       // HTTP 状态与 code 一致（API 设计 2.5），这里只做防御性检查
       if (isApiResponse(body) && body.code !== SUCCESS_CODE) {
-        throw new ApiError(body.code, body.message, response.status, body.data, body.errors ?? [])
+        const apiError = new ApiError(
+          body.code,
+          body.message,
+          response.status,
+          body.data,
+          body.errors ?? [],
+          body.traceId,
+        )
+        return handleError(apiError, response.config.silent)
       }
       return response
     },
-    (error: AxiosError) => {
-      const apiError = toApiError(error)
-      if (apiError.status === 401) {
-        options.onUnauthenticated(apiError)
-      } else if (!error.config?.silent) {
-        options.notifyError(apiError)
-      }
-      return Promise.reject(apiError)
-    },
+    (error: AxiosError) => handleError(toApiError(error), error.config?.silent),
   )
 
   async function send<T>(config: AxiosRequestConfig): Promise<T> {
