@@ -8451,27 +8451,9 @@
                                 "fontWeight" : 400
                               },
                               "type" : "text",
-                              "width" : 571,
+                              "width" : 612,
                               "x" : 76,
                               "y" : 14
-                            },
-                            {
-                              "height" : 15,
-                              "id" : "7oc84z59",
-                              "name" : "Text",
-                              "text" : {
-                                "align" : "left",
-                                "autoResize" : "width-and-height",
-                                "color" : "#8A9690",
-                                "content" : "18:24",
-                                "fontFamily" : "DIN Alternate",
-                                "fontSize" : 13,
-                                "fontWeight" : 400
-                              },
-                              "type" : "text",
-                              "width" : 29,
-                              "x" : 659,
-                              "y" : 16.5
                             },
                             {
                               "children" : [
@@ -8589,27 +8571,9 @@
                                 "fontWeight" : 400
                               },
                               "type" : "text",
-                              "width" : 571,
+                              "width" : 612,
                               "x" : 76,
                               "y" : 14
-                            },
-                            {
-                              "height" : 15,
-                              "id" : "jll0dvvp",
-                              "name" : "Text",
-                              "text" : {
-                                "align" : "left",
-                                "autoResize" : "width-and-height",
-                                "color" : "#8A9690",
-                                "content" : "22:10",
-                                "fontFamily" : "DIN Alternate",
-                                "fontSize" : 13,
-                                "fontWeight" : 400
-                              },
-                              "type" : "text",
-                              "width" : 29,
-                              "x" : 659,
-                              "y" : 16.5
                             },
                             {
                               "children" : [
@@ -8727,27 +8691,9 @@
                                 "fontWeight" : 400
                               },
                               "type" : "text",
-                              "width" : 571,
+                              "width" : 612,
                               "x" : 76,
                               "y" : 14
-                            },
-                            {
-                              "height" : 15,
-                              "id" : "c4wcds0h",
-                              "name" : "Text",
-                              "text" : {
-                                "align" : "left",
-                                "autoResize" : "width-and-height",
-                                "color" : "#8A9690",
-                                "content" : "26:45",
-                                "fontFamily" : "DIN Alternate",
-                                "fontSize" : 13,
-                                "fontWeight" : 400
-                              },
-                              "type" : "text",
-                              "width" : 29,
-                              "x" : 659,
-                              "y" : 16.5
                             },
                             {
                               "children" : [
@@ -8935,27 +8881,9 @@
                                 "vertical" : "hug"
                               },
                               "type" : "frame",
-                              "width" : 571,
+                              "width" : 612,
                               "x" : 76,
                               "y" : 14
-                            },
-                            {
-                              "height" : 15,
-                              "id" : "gpnam7lm",
-                              "name" : "Text",
-                              "text" : {
-                                "align" : "left",
-                                "autoResize" : "width-and-height",
-                                "color" : "#8A9690",
-                                "content" : "31:08",
-                                "fontFamily" : "DIN Alternate",
-                                "fontSize" : 13,
-                                "fontWeight" : 400
-                              },
-                              "type" : "text",
-                              "width" : 29,
-                              "x" : 659,
-                              "y" : 16.5
                             },
                             {
                               "children" : [
@@ -9136,27 +9064,9 @@
                                 "fontWeight" : 400
                               },
                               "type" : "text",
-                              "width" : 571,
+                              "width" : 612,
                               "x" : 76,
                               "y" : 14
-                            },
-                            {
-                              "height" : 15,
-                              "id" : "bsyem3rl",
-                              "name" : "Text",
-                              "text" : {
-                                "align" : "left",
-                                "autoResize" : "width-and-height",
-                                "color" : "#8A9690",
-                                "content" : "24:37",
-                                "fontFamily" : "DIN Alternate",
-                                "fontSize" : 13,
-                                "fontWeight" : 400
-                              },
-                              "type" : "text",
-                              "width" : 29,
-                              "x" : 659,
-                              "y" : 16.5
                             },
                             {
                               "children" : [
@@ -9274,27 +9184,9 @@
                                 "fontWeight" : 400
                               },
                               "type" : "text",
-                              "width" : 571,
+                              "width" : 612,
                               "x" : 76,
                               "y" : 14
-                            },
-                            {
-                              "height" : 15,
-                              "id" : "gocswxea",
-                              "name" : "Text",
-                              "text" : {
-                                "align" : "left",
-                                "autoResize" : "width-and-height",
-                                "color" : "#8A9690",
-                                "content" : "41:52",
-                                "fontFamily" : "DIN Alternate",
-                                "fontSize" : 13,
-                                "fontWeight" : 400
-                              },
-                              "type" : "text",
-                              "width" : 29,
-                              "x" : 659,
-                              "y" : 16.5
                             },
                             {
                               "children" : [

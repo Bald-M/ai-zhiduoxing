@@ -1,7 +1,7 @@
 -- =============================================================================
 -- AI-智多星 建表脚本
--- 版本：v0.2（D1–D11 已确认）    日期：2026-12-09
--- 数据库：PostgreSQL 15+（使用 UNIQUE NULLS NOT DISTINCT，需 15 及以上）
+-- 版本：v0.3（D1–D11 已确认；按设计评审修订，见 docs/design/05.设计方案评审结果.md）    日期：2026-12-09
+-- 数据库：PostgreSQL 17（目标版本，见架构 E2；使用 UNIQUE NULLS NOT DISTINCT，需 15 及以上）
 -- 设计文档：docs/design/03.数据库设计.md
 --
 -- 约定（详见设计文档第 2 章）：
@@ -13,8 +13,8 @@
 --   5. 状态 / 类型用 varchar + CHECK 约束；难度为有序等级，用 smallint（1 初级、2 中级、3 高级）。
 --   6. 可变表都有 created_at、updated_at；只追加的流水表只有 created_at（即事件发生时间）。
 --      updated_at 由应用层（MyBatis-Plus 自动填充）维护。
---   7. 本脚本只含表结构和系统参数初始值；权限点、预置角色、初始超级管理员的初始化数据
---      在接口设计阶段确定权限点清单后另行编写。
+--   7. 本脚本含表结构、系统参数初始值，以及权限点和预置角色的初始化数据（清单见 API 设计 2.4）；
+--      初始超级管理员账号由首次部署的迁移按环境变量创建，不写入本脚本。
 -- =============================================================================
 
 
@@ -526,6 +526,8 @@ CREATE TABLE interview_session_question (
     question_id         bigint      NOT NULL,
     subject_stage_id    bigint      NOT NULL,
     question_difficulty smallint    NOT NULL,
+    stem                text        NOT NULL,
+    reference_answer    text        NOT NULL,
     status              varchar(16) NOT NULL,
     follow_up_count     smallint    NOT NULL,
     score               smallint    NULL,
@@ -547,10 +549,15 @@ CREATE TABLE interview_session_question (
 );
 CREATE INDEX idx_interview_session_question_question ON interview_session_question (question_id);
 CREATE INDEX idx_interview_session_question_stage ON interview_session_question (subject_stage_id);
+-- 定时扫描"问答结束待评分"的主问题并补评（数据库 D10）
+CREATE INDEX idx_interview_session_question_answered
+    ON interview_session_question (updated_at) WHERE status = 'ANSWERED';
 COMMENT ON TABLE  interview_session_question IS '一场面试抽中的主问题及其得分；场内不重复';
 COMMENT ON COLUMN interview_session_question.seq_no IS '主问题序号，从 1 开始';
 COMMENT ON COLUMN interview_session_question.subject_stage_id IS '抽题时题目所属学科阶段（快照），用于逐题展示和推荐课程';
 COMMENT ON COLUMN interview_session_question.question_difficulty IS '抽题时题目难度（快照）；与会话难度不同即为相邻难度补题';
+COMMENT ON COLUMN interview_session_question.stem IS '抽题时的题干（快照）；报告逐题结果按此展示，运营事后改题不影响';
+COMMENT ON COLUMN interview_session_question.reference_answer IS '抽题时的参考答案（快照）；与当时 AI 评分依据一致';
 COMMENT ON COLUMN interview_session_question.status IS 'PENDING 待作答、ASKING 问答中、ANSWERED 问答结束待评分、SCORED 已评分、UNANSWERED 面试结束时未作答（记 0 分）';
 COMMENT ON COLUMN interview_session_question.follow_up_count IS '实际追问轮数';
 COMMENT ON COLUMN interview_session_question.score IS 'AI 评分 0–100，含追问表现';
@@ -593,6 +600,7 @@ CREATE TABLE interview_report (
     grade               varchar(16)  NULL,
     weak_points         jsonb        NULL,
     learning_suggestion text         NULL,
+    low_score_threshold smallint     NULL,
     attempt_count       integer      NOT NULL,
     last_error          varchar(500) NULL,
     generated_at        timestamptz  NULL,
@@ -604,11 +612,14 @@ CREATE TABLE interview_report (
     CONSTRAINT ck_interview_report_grade
         CHECK (grade IS NULL OR grade IN ('EXCELLENT', 'GOOD', 'PASS', 'NEEDS_IMPROVEMENT')),
     CONSTRAINT ck_interview_report_weak_points CHECK (weak_points IS NULL OR jsonb_typeof(weak_points) = 'array'),
+    CONSTRAINT ck_interview_report_threshold
+        CHECK (low_score_threshold IS NULL OR low_score_threshold BETWEEN 0 AND 100),
     CONSTRAINT ck_interview_report_attempt CHECK (attempt_count >= 0),
     CONSTRAINT ck_interview_report_generated CHECK (
         status <> 'GENERATED'
         OR (total_score IS NOT NULL AND grade IS NOT NULL AND weak_points IS NOT NULL
-            AND learning_suggestion IS NOT NULL AND generated_at IS NOT NULL)
+            AND learning_suggestion IS NOT NULL AND low_score_threshold IS NOT NULL
+            AND generated_at IS NOT NULL)
     )
 );
 CREATE INDEX idx_interview_report_generating
@@ -618,6 +629,7 @@ COMMENT ON COLUMN interview_report.status IS 'GENERATING 生成中、GENERATED �
 COMMENT ON COLUMN interview_report.total_score IS '总分 = 各主问题得分平均值四舍五入，未作答记 0 分';
 COMMENT ON COLUMN interview_report.grade IS 'EXCELLENT 优秀 >=85、GOOD 良好 70–84、PASS 合格 60–69、NEEDS_IMPROVEMENT 待提升 <60';
 COMMENT ON COLUMN interview_report.weak_points IS '薄弱点，字符串数组';
+COMMENT ON COLUMN interview_report.low_score_threshold IS '生成报告时的"得分较低"阈值快照 = 100 × 简答题错题比例；题目得分低于此值即为低分题，推荐课程据此生成';
 COMMENT ON COLUMN interview_report.attempt_count IS '已尝试生成的次数（含自动重试和手动重新生成）';
 COMMENT ON COLUMN interview_report.last_error IS '最近一次生成失败的原因（内部排查用，不展示给学员）';
 
@@ -700,6 +712,8 @@ CREATE TABLE sys_operation_log (
 CREATE INDEX idx_sys_operation_log_time ON sys_operation_log (created_at DESC);
 CREATE INDEX idx_sys_operation_log_operator ON sys_operation_log (operator_id, created_at DESC);
 CREATE INDEX idx_sys_operation_log_module ON sys_operation_log (module, created_at DESC);
+-- 按操作对象查最近修改人（如题目详情"最近修改：王敏 2026-12-03 14:20"）
+CREATE INDEX idx_sys_operation_log_target ON sys_operation_log (target_type, target_id, created_at DESC);
 COMMENT ON TABLE  sys_operation_log IS '后台操作日志，只追加；触发器禁止修改和删除';
 COMMENT ON COLUMN sys_operation_log.operator_id IS '操作人（系统用户）；登录失败且账号不存在时为空';
 COMMENT ON COLUMN sys_operation_log.operator_name IS '操作人姓名快照；登录失败时为尝试登录的账号';
@@ -755,3 +769,43 @@ INSERT INTO sys_param (param_key, param_name, param_value, unit, min_value, max_
     ('interview.daily_limit',           '每日面试次数上限', 3,  '次/天',  1, 20,  '每名学员每天最多开始几场，点"开始"即扣除 1 次', 3),
     ('interview.resume_timeout_hours',  '面试续答时限',     24, '小时',   1, 72,  '中途离开后可回来续答的时间，超时按已答题目生成报告', 4),
     ('practice.short_answer_wrong_ratio', '简答题错题比例', 60, '%',      1, 100, '简答题 AI 评分低于满分的这个比例时记为答错并进入错题本；也是面试报告"得分较低"的阈值', 5);
+
+
+-- =============================================================================
+-- 初始化数据：权限点与预置角色（API 设计 2.4）
+-- 超级管理员拥有全部权限，由程序按 code = SUPER_ADMIN 识别，不关联权限点。
+-- =============================================================================
+
+INSERT INTO sys_permission (code, menu_code, menu_name, action, sort_order)
+SELECT m.menu_code || ':' || lower(a.action), m.menu_code, m.menu_name, a.action, m.menu_sort * 10 + a.action_sort
+FROM (VALUES
+        ('dashboard',          '数据看板', 1,  ARRAY['VIEW']),
+        ('subject',            '学科管理', 2,  ARRAY['VIEW', 'CREATE', 'UPDATE', 'DELETE', 'TOGGLE']),
+        ('course',             '课程库',   3,  ARRAY['VIEW', 'CREATE', 'UPDATE', 'DELETE', 'TOGGLE']),
+        ('practice_question',  '刷题题库', 4,  ARRAY['VIEW', 'CREATE', 'UPDATE', 'DELETE', 'TOGGLE', 'IMPORT']),
+        ('interview_question', '面试题库', 5,  ARRAY['VIEW', 'CREATE', 'UPDATE', 'DELETE', 'TOGGLE', 'IMPORT']),
+        ('route',              '学习路线', 6,  ARRAY['VIEW', 'CREATE', 'UPDATE', 'DELETE', 'TOGGLE']),
+        ('student',            '学员管理', 7,  ARRAY['VIEW', 'TOGGLE']),
+        ('sys_user',           '系统用户', 8,  ARRAY['VIEW', 'CREATE', 'UPDATE', 'DELETE', 'TOGGLE']),
+        ('role',               '角色管理', 9,  ARRAY['VIEW', 'CREATE', 'UPDATE', 'DELETE']),
+        ('operation_log',      '操作日志', 10, ARRAY['VIEW']),
+        ('sys_param',          '参数配置', 11, ARRAY['VIEW', 'UPDATE'])
+     ) AS m(menu_code, menu_name, menu_sort, actions)
+CROSS JOIN LATERAL unnest(m.actions) AS u(action)
+JOIN (VALUES ('VIEW', 1), ('CREATE', 2), ('UPDATE', 3), ('DELETE', 4), ('TOGGLE', 5), ('IMPORT', 6))
+     AS a(action, action_sort) ON a.action = u.action
+ORDER BY m.menu_sort, a.action_sort;
+
+INSERT INTO sys_role (code, name, description, is_preset) VALUES
+    ('SUPER_ADMIN',      '超级管理员', '全部权限，不可删除',                 true),
+    ('CONTENT_OPERATOR', '内容运营',   '学科、课程库、学习路线',             true),
+    ('QUESTION_EDITOR',  '题库编辑',   '刷题题库、面试题库',                 true),
+    ('STUDENT_OPERATOR', '学员运营',   '学员管理、数据看板',                 true);
+
+INSERT INTO sys_role_permission (role_id, permission_id)
+SELECT r.id, p.id
+FROM sys_role r
+JOIN sys_permission p ON
+       (r.code = 'CONTENT_OPERATOR' AND p.menu_code IN ('subject', 'course', 'route'))
+    OR (r.code = 'QUESTION_EDITOR'  AND p.menu_code IN ('practice_question', 'interview_question'))
+    OR (r.code = 'STUDENT_OPERATOR' AND (p.menu_code = 'student' OR p.code = 'dashboard:view'));
