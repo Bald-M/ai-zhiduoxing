@@ -1,6 +1,8 @@
 package com.zhiduoxing.common.web;
 
 import jakarta.servlet.http.HttpServletRequest;
+import java.net.InetAddress;
+import java.net.UnknownHostException;
 import java.util.regex.Pattern;
 
 /**
@@ -11,16 +13,35 @@ public final class ClientIpResolver {
 
     private static final String REAL_IP_HEADER = "X-Real-IP";
 
-    /** 只接受形如 IPv4 / IPv6 字面量的值，避免异常内容写入 inet 字段。 */
-    private static final Pattern IP_LITERAL = Pattern.compile("^[0-9A-Fa-f:.]{2,45}$");
+    private static final Pattern IPV4 =
+            Pattern.compile(
+                    "^((25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\.){3}(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)$");
+    private static final Pattern IPV6_CHARS = Pattern.compile("^[0-9A-Fa-f:.]{2,45}$");
 
     private ClientIpResolver() {}
 
+    /** 请求头不是合法 IP 字面量时回退到远端地址，避免写入 inet 字段失败而丢失操作日志。 */
     public static String resolve(HttpServletRequest request) {
         String realIp = request.getHeader(REAL_IP_HEADER);
-        if (realIp != null && IP_LITERAL.matcher(realIp.strip()).matches()) {
+        if (realIp != null && isIpLiteral(realIp.strip())) {
             return realIp.strip();
         }
         return request.getRemoteAddr();
+    }
+
+    private static boolean isIpLiteral(String value) {
+        if (IPV4.matcher(value).matches()) {
+            return true;
+        }
+        // 含冒号的字符串只按 IPv6 字面量解析，不会触发 DNS 查询
+        if (!value.contains(":") || !IPV6_CHARS.matcher(value).matches()) {
+            return false;
+        }
+        try {
+            InetAddress.getByName(value);
+            return true;
+        } catch (UnknownHostException ex) {
+            return false;
+        }
     }
 }

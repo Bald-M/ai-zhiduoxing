@@ -77,11 +77,11 @@ public class AdminAuthService {
                 superAdmin
                         ? sysUserMapper.selectAllPermissionCodes()
                         : sysUserMapper.selectPermissionCodes(user.getId());
-        sysUserMapper.updateLastLoginAt(user.getId());
         IssuedToken issued =
                 adminTokenService.issue(
                         new AdminPrincipal(
                                 user.getId(), superAdmin, new LinkedHashSet<>(permissions)));
+        sysUserMapper.updateLastLoginAt(user.getId());
         operationLogService.record(
                 loginLog(user.getId(), user.getRealName(), username, true, null, clientIp));
         return new AdminLoginResponse(

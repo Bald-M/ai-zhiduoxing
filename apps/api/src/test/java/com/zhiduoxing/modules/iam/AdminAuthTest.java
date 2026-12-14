@@ -154,12 +154,16 @@ class AdminAuthTest {
                 .containsExactly(
                         Map.of(
                                 "operator_id", userId,
+                                "target_id", userId,
+                                "target_desc", "log_user",
                                 "operator_name", "赵磊",
                                 "result", "SUCCESS",
                                 "result_message", "",
                                 "client_ip", "10.1.2.3"),
                         Map.of(
                                 "operator_id", userId,
+                                "target_id", userId,
+                                "target_desc", "log_user",
                                 "operator_name", "log_user",
                                 "result", "FAILURE",
                                 "result_message", "账号或密码错误",
@@ -168,6 +172,8 @@ class AdminAuthTest {
                 .containsExactly(
                         Map.of(
                                 "operator_id", 0L,
+                                "target_id", 0L,
+                                "target_desc", "log_ghost",
                                 "operator_name", "log_ghost",
                                 "result", "FAILURE",
                                 "result_message", "账号或密码错误",
@@ -176,10 +182,22 @@ class AdminAuthTest {
                 .containsExactly(
                         Map.of(
                                 "operator_id", disabledId,
+                                "target_id", disabledId,
+                                "target_desc", "log_disabled",
                                 "operator_name", "log_disabled",
                                 "result", "FAILURE",
                                 "result_message", "账号已被停用",
                                 "client_ip", "10.1.2.6"));
+    }
+
+    @Test
+    void invalidRealIpHeaderFallsBackToRemoteAddressAndStillLogs() throws Exception {
+        login("bad_ip_ghost", PASSWORD, "1.2.3.4.5").andExpect(status().isUnauthorized());
+        login("bad_ip_ghost", PASSWORD, "abc").andExpect(status().isUnauthorized());
+
+        assertThat(loginLogs("bad_ip_ghost"))
+                .extracting(row -> row.get("client_ip"))
+                .containsExactly("127.0.0.1", "127.0.0.1");
     }
 
     @Test
@@ -245,6 +263,7 @@ class AdminAuthTest {
         return jdbcTemplate
                 .queryForList(
                         "SELECT coalesce(operator_id, 0) AS operator_id, operator_name, result,"
+                                + " coalesce(target_id, 0) AS target_id, target_desc,"
                                 + " coalesce(result_message, '') AS result_message,"
                                 + " host(client_ip) AS client_ip"
                                 + " FROM sys_operation_log"
