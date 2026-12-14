@@ -44,20 +44,25 @@ function subjectMeta(subject: SubjectListItem) {
   return `${subject.stageCount} 个阶段 · ${subject.courseCount} 门课程`
 }
 
+/** 只采用最后一次加载的结果，避免较早的请求晚到时覆盖新数据 */
+let loadSeq = 0
+
 async function loadSubjects(preferredSubjectId?: number) {
+  const seq = ++loadSeq
   loading.value = true
   loadFailed.value = false
   try {
     const list = await fetchSubjects()
+    if (seq !== loadSeq) return
     subjects.value = list
     const keep = list.find(
       (subject) => subject.subjectId === (preferredSubjectId ?? selectedSubjectId.value),
     )
     selectedSubjectId.value = (keep ?? list[0])?.subjectId ?? null
   } catch {
-    loadFailed.value = true
+    if (seq === loadSeq) loadFailed.value = true
   } finally {
-    loading.value = false
+    if (seq === loadSeq) loading.value = false
   }
 }
 
@@ -110,8 +115,10 @@ function onDragStart(event: DragEvent, subject: SubjectListItem) {
 }
 
 /** 拖过其他学科时即时调整本地顺序，松手后统一保存 */
-function onDragOver(target: SubjectListItem) {
-  if (draggingId.value === null || draggingId.value === target.subjectId) return
+function onDragOver(event: DragEvent, target: SubjectListItem) {
+  if (draggingId.value === null) return
+  if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+  if (draggingId.value === target.subjectId) return
   const list = subjects.value
   const from = list.findIndex((item) => item.subjectId === draggingId.value)
   const to = list.findIndex((item) => item.subjectId === target.subjectId)
@@ -120,9 +127,22 @@ function onDragOver(target: SubjectListItem) {
   list.splice(to, 0, moved!)
 }
 
-async function onDragEnd() {
+/** 整张列表卡片都可放下，卡片间隙松手也算有效拖动 */
+function onListDragOver(event: DragEvent) {
+  if (draggingId.value === null) return
+  event.preventDefault()
+  if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+}
+
+/** 按 Esc 取消或在列表外松手（dropEffect 为 none）时恢复原顺序，不保存 */
+async function onDragEnd(event: DragEvent) {
   if (draggingId.value === null) return
   draggingId.value = null
+  if (event.dataTransfer?.dropEffect === 'none') {
+    const position = new Map(orderBeforeDrag.map((id, index) => [id, index]))
+    subjects.value.sort((a, b) => position.get(a.subjectId)! - position.get(b.subjectId)!)
+    return
+  }
   const ids = subjects.value.map((item) => item.subjectId)
   if (ids.every((id, index) => id === orderBeforeDrag[index])) return
   savingOrder.value = true
@@ -197,7 +217,13 @@ onMounted(() => loadSubjects())
     </div>
 
     <div v-else v-loading="loading && subjects.length === 0" class="subject-page__body">
-      <nav v-loading="savingOrder" class="subject-card subject-list" aria-label="学科列表">
+      <nav
+        v-loading="savingOrder"
+        class="subject-card subject-list"
+        aria-label="学科列表"
+        @dragover="onListDragOver"
+        @drop.prevent
+      >
         <div class="subject-list__header">
           <h2 class="subject-list__title">学科</h2>
           <span v-if="canSort" class="subject-list__hint">拖动左侧手柄调整顺序</span>
@@ -215,7 +241,7 @@ onMounted(() => loadSubjects())
           :aria-current="subject.subjectId === selectedSubjectId ? 'true' : undefined"
           @click="selectedSubjectId = subject.subjectId"
           @keydown.enter.self="selectedSubjectId = subject.subjectId"
-          @dragover.prevent="onDragOver(subject)"
+          @dragover.prevent="onDragOver($event, subject)"
           @drop.prevent
         >
           <span
