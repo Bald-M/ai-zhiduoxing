@@ -3,6 +3,7 @@ package com.zhiduoxing.modules.iam.mapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.zhiduoxing.modules.iam.dto.RoleSummary;
+import com.zhiduoxing.modules.iam.dto.SysUserOption;
 import com.zhiduoxing.modules.iam.entity.SysUser;
 import java.time.OffsetDateTime;
 import java.util.Collection;
@@ -65,6 +66,10 @@ public interface SysUserMapper extends BaseMapper<SysUser> {
             </script>
             """)
     List<UserRole> selectRolesOfUsers(@Param("userIds") Collection<Long> userIds);
+
+    /** 全部系统用户（含已停用），按创建先后。 */
+    @Select("SELECT id AS user_id, real_name, username FROM sys_user ORDER BY id")
+    List<SysUserOption> selectUserOptions();
 
     /** 锁住用户行，串行化对同一用户的编辑、启停和删除。 */
     @Select("SELECT * FROM sys_user WHERE id = #{userId} FOR UPDATE")
