@@ -32,6 +32,14 @@ public final class AuditContext {
         }
     }
 
+    /** 同一接口按请求内容记不同操作类型时（如启用 / 停用共用一个接口），覆盖 {@link AuditLog} 声明的类型。 */
+    public static void setOperationType(OperationType operationType) {
+        Entry entry = CURRENT.get();
+        if (entry != null) {
+            entry.operationType = operationType;
+        }
+    }
+
     static Entry begin() {
         Entry entry = new Entry();
         CURRENT.set(entry);
@@ -47,5 +55,6 @@ public final class AuditContext {
         Long targetId;
         String targetDesc;
         Object detail;
+        OperationType operationType;
     }
 }

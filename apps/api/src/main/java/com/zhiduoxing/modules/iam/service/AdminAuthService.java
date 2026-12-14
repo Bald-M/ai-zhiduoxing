@@ -75,6 +75,7 @@ public class AdminAuthService {
         List<RoleSummary> roles = sysUserMapper.selectRoles(user.getId());
         AdminPrincipal principal = adminSessionService.principalOf(user.getId());
         IssuedToken issued = adminTokenService.issue(principal);
+        ensureStillValid(user, issued.token(), clientIp);
         sysUserMapper.updateLastLoginAt(user.getId());
         operationLogService.record(
                 loginLog(user.getId(), user.getRealName(), username, true, null, clientIp));
@@ -88,6 +89,26 @@ public class AdminAuthService {
                         roles,
                         principal.superAdmin(),
                         List.copyOf(principal.permissions())));
+    }
+
+    /**
+     * 签发后再查一次账号：校验密码到签发之间，账号可能被停用、删除或重置密码，而那次操作提交后的吊销可能早于本次签发。 令牌签发时已登记到该用户名下，
+     * 所以要么这里读到已提交的变更并吊销，要么变更在此之后提交、由其提交后的吊销清掉本令牌。
+     */
+    private void ensureStillValid(SysUser user, String token, String clientIp) {
+        SysUser current = sysUserMapper.selectById(user.getId());
+        boolean passwordUnchanged =
+                current != null && current.getPasswordHash().equals(user.getPasswordHash());
+        if (passwordUnchanged && SysUser.STATUS_ENABLED.equals(current.getStatus())) {
+            return;
+        }
+        adminTokenService.revoke(token);
+        AuthErrorCode errorCode =
+                passwordUnchanged
+                        ? AuthErrorCode.AUTH_ACCOUNT_DISABLED
+                        : AuthErrorCode.AUTH_LOGIN_FAILED;
+        throw loginFailure(
+                current == null ? null : user.getId(), user.getUsername(), errorCode, clientIp);
     }
 
     public void logout(String token) {

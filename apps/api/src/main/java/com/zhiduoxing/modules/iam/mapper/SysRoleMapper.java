@@ -3,6 +3,7 @@ package com.zhiduoxing.modules.iam.mapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.zhiduoxing.modules.iam.dto.RoleDetailResponse.RoleUser;
 import com.zhiduoxing.modules.iam.dto.RoleListItem;
+import com.zhiduoxing.modules.iam.dto.RoleOption;
 import com.zhiduoxing.modules.iam.entity.SysRole;
 import java.util.Collection;
 import java.util.List;
@@ -24,6 +25,30 @@ public interface SysRoleMapper extends BaseMapper<SysRole> {
             ORDER BY r.is_preset DESC, r.id
             """)
     List<RoleListItem> selectRoleList();
+
+    /** 分配角色时的可选角色，顺序与角色列表一致。 */
+    @Select(
+            """
+            SELECT id AS role_id, code, name, description
+            FROM sys_role
+            ORDER BY is_preset DESC, id
+            """)
+    List<RoleOption> selectRoleOptions();
+
+    /** 加共享锁读取要分配的角色：与删除角色的行锁互斥，避免分配到正被删除的角色。 */
+    @Select(
+            """
+            <script>
+            SELECT * FROM sys_role WHERE id IN
+            <foreach collection="roleIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+            FOR SHARE
+            </script>
+            """)
+    List<SysRole> selectByIdsForShare(@Param("roleIds") Collection<Long> roleIds);
+
+    /** 锁住超级管理员角色行：串行化所有可能减少启用超级管理员人数的操作，再计数判断是否为最后一个。 */
+    @Select("SELECT id FROM sys_role WHERE code = 'SUPER_ADMIN' FOR UPDATE")
+    Long lockSuperAdminRole();
 
     @Select(
             """

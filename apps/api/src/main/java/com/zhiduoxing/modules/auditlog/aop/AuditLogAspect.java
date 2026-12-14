@@ -104,7 +104,10 @@ class AuditLogAspect {
                         principal.userId(),
                         operatorName != null ? operatorName : Long.toString(principal.userId()),
                         auditLog.module(),
-                        auditLog.operationType().name(),
+                        (entry.operationType != null
+                                        ? entry.operationType
+                                        : auditLog.operationType())
+                                .name(),
                         entry.targetType,
                         entry.targetId,
                         entry.targetDesc,
