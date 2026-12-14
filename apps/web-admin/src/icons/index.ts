@@ -3,6 +3,7 @@
  * 新增图标在此登记后再使用，其他文件不直接引入 lucide-vue-next（ESLint 约束）。
  */
 export {
+  Check as IconCheck,
   ChevronRight as IconChevronRight,
   Eye as IconEye,
   EyeOff as IconEyeOff,

@@ -8,11 +8,13 @@ import com.zhiduoxing.common.response.PageQuery;
 import com.zhiduoxing.common.response.PageResult;
 import com.zhiduoxing.modules.auditlog.dto.OperationLogDetailResponse;
 import com.zhiduoxing.modules.auditlog.dto.OperationLogListItem;
+import com.zhiduoxing.modules.auditlog.dto.RecentOperationItem;
 import com.zhiduoxing.modules.auditlog.mapper.OperationLogMapper;
 import com.zhiduoxing.modules.auditlog.mapper.OperationLogMapper.LogFilter;
 import com.zhiduoxing.modules.auditlog.mapper.OperationLogMapper.LogRow;
 import java.time.Duration;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Service;
 
@@ -105,5 +107,10 @@ public class OperationLogQueryService {
                 row.targetId(),
                 row.detail(),
                 row.clientIp());
+    }
+
+    /** 某模块最近的成功操作，按时间倒序；供只有该模块权限、没有日志权限的页面展示（如 ADM-85）。 */
+    public List<RecentOperationItem> recentSuccess(String module, int limit) {
+        return operationLogMapper.selectRecentSuccess(module, limit);
     }
 }

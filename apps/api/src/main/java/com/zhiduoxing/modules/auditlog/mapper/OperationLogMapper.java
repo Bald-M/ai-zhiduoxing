@@ -1,8 +1,10 @@
 package com.zhiduoxing.modules.auditlog.mapper;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.zhiduoxing.modules.auditlog.dto.RecentOperationItem;
 import com.zhiduoxing.modules.auditlog.service.OperationLogRecord;
 import java.time.OffsetDateTime;
+import java.util.List;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -84,4 +86,16 @@ public interface OperationLogMapper {
             WHERE id = #{logId}
             """)
     LogRow selectLog(long logId);
+
+    /** 某模块最近的成功操作，走 (module, created_at DESC) 索引。 */
+    @Select(
+            """
+            SELECT target_desc, operator_name, created_at
+            FROM sys_operation_log
+            WHERE module = #{module} AND result = 'SUCCESS'
+            ORDER BY created_at DESC, id DESC
+            LIMIT #{limit}
+            """)
+    List<RecentOperationItem> selectRecentSuccess(
+            @Param("module") String module, @Param("limit") int limit);
 }
