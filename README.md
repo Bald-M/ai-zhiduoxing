@@ -77,7 +77,7 @@ pnpm dev:app      # 学员前台 http://localhost:5173
 pnpm dev:admin    # 管理后台 http://localhost:5174
 ```
 
-Vite 开发服务器会把 `/api` 代理到 `http://localhost:8080`。打开首页即可看到"系统状态"示例页，它会调用后端的健康检查接口。
+Vite 开发服务器会把 `/api` 代理到 `http://localhost:8080`。管理后台目前只有布局框架：打开首页进入数据看板，各菜单页面为空页面；登录页暂未接入接口。
 
 ## 常用命令
 

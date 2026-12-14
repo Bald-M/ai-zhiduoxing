@@ -1,0 +1,24 @@
+/**
+ * 管理后台图标统一出口：只用 lucide，按原型中的图标名取用。
+ * 新增图标在此登记后再使用，其他文件不直接引入 lucide-vue-next（ESLint 约束）。
+ */
+export {
+  Eye as IconEye,
+  EyeOff as IconEyeOff,
+  Layers as IconLayers,
+  LayoutDashboard as IconLayoutDashboard,
+  Library as IconLibrary,
+  ListChecks as IconListChecks,
+  Lock as IconLock,
+  LogOut as IconLogOut,
+  MessageSquareText as IconMessageSquareText,
+  PanelLeftClose as IconPanelLeftClose,
+  PanelLeftOpen as IconPanelLeftOpen,
+  Route as IconRoute,
+  ScrollText as IconScrollText,
+  Settings as IconSettings,
+  ShieldUser as IconShieldUser,
+  User as IconUser,
+  UserCog as IconUserCog,
+  Users as IconUsers,
+} from 'lucide-vue-next'
