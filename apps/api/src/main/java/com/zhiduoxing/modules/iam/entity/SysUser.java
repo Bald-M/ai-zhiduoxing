@@ -11,6 +11,7 @@ import java.time.OffsetDateTime;
 public class SysUser {
 
     public static final String STATUS_ENABLED = "ENABLED";
+    public static final String STATUS_DISABLED = "DISABLED";
 
     @TableId private Long id;
 

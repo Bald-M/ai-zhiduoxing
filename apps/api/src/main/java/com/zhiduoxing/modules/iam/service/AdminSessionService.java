@@ -54,6 +54,27 @@ public class AdminSessionService {
         }
     }
 
+    /**
+     * 立即吊销该用户全部令牌（停用、删除、重置密码）。先在事务内吊销，Redis 不可用时接口报错、数据库回滚，不会出现"已停用但令牌仍有效"；
+     * 提交后再吊销一次，清掉提交前这段时间里用旧状态登录签发的令牌；提交后才签发的由登录时的复查（AdminAuthService）拦下。
+     */
+    public void revokeAll(long userId) {
+        adminTokenService.revokeAll(userId);
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(
+                    new TransactionSynchronization() {
+                        @Override
+                        public void afterCommit() {
+                            try {
+                                adminTokenService.revokeAll(userId);
+                            } catch (RuntimeException ex) {
+                                log.error("提交后再次吊销后台令牌失败：userId={}", userId, ex);
+                            }
+                        }
+                    });
+        }
+    }
+
     /** 数据库变更已提交，刷新失败（如 Redis 短暂不可用）不能让接口报错；会话最迟随令牌过期（8 小时）更新。 */
     private void refreshQuietly(List<Long> userIds) {
         try {

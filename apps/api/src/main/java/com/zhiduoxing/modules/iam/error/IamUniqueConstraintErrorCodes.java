@@ -11,6 +11,8 @@ class IamUniqueConstraintErrorCodes implements UniqueConstraintErrorCodes {
 
     @Override
     public Map<String, ErrorCode> mappings() {
-        return Map.of("uk_sys_role_name", RoleErrorCode.ROLE_NAME_DUPLICATED);
+        return Map.of(
+                "uk_sys_role_name", RoleErrorCode.ROLE_NAME_DUPLICATED,
+                "uk_sys_user_username", SysUserErrorCode.SYS_USER_USERNAME_DUPLICATED);
     }
 }
