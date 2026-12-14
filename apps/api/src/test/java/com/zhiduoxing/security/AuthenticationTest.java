@@ -62,11 +62,12 @@ class AuthenticationTest {
 
     @Test
     void publicAuthEndpointsDoNotRequireToken() throws Exception {
-        // 接口尚未实现，返回 404 说明请求已通过认证层
+        // 学员端接口尚未实现，返回 404 说明请求已通过认证层
         mockMvc.perform(post("/api/app/auth/login"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("NOT_FOUND"));
-        mockMvc.perform(post("/api/admin/auth/login")).andExpect(status().isNotFound());
+        // 后台登录已实现：缺少请求体返回 400 而不是 401，说明请求已通过认证层
+        mockMvc.perform(post("/api/admin/auth/login")).andExpect(status().isBadRequest());
     }
 
     @Test

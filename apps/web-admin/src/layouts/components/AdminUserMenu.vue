@@ -1,21 +1,35 @@
 <script setup lang="ts">
+import { ElMessageBox } from 'element-plus'
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
+import { logout as logoutApi } from '@/api/auth'
 import { IconLogOut } from '@/icons'
 import { useSessionStore } from '@/stores/session'
 
 const session = useSessionStore()
 const router = useRouter()
 
-// 登录接口未接入前没有用户信息，显示"未登录"
-const displayName = computed(() => session.profile?.name ?? '未登录')
-const roleText = computed(() => session.profile?.roleNames.join('、') ?? '')
+const displayName = computed(() => session.user?.realName ?? '')
+const roleText = computed(() => session.user?.roles.map((role) => role.name).join('、') ?? '')
 const avatarText = computed(() => displayName.value.charAt(0))
 
-function logout() {
-  // M2 接入后先调用 ADM-02 吊销令牌，再清本地状态
-  session.clear()
-  router.push({ name: 'login' })
+async function logout() {
+  const confirmed = await ElMessageBox.confirm('确定要退出登录吗？', '退出登录', {
+    type: 'warning',
+    confirmButtonText: '退出登录',
+    cancelButtonText: '取消',
+  })
+    .then(() => true)
+    .catch(() => false)
+  if (!confirmed) return
+  try {
+    await logoutApi()
+  } catch {
+    // 吊销失败（如令牌已过期）也照常清除本地登录态
+  } finally {
+    session.clear()
+    await router.replace({ name: 'login' })
+  }
 }
 </script>
 
