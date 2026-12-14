@@ -13,7 +13,8 @@ import java.util.List;
  *
  * @param items 1–5 项，参数键不能重复
  */
-public record SysParamUpdateRequest(@NotNull @Size(min = 1, max = 5) List<@Valid Item> items) {
+public record SysParamUpdateRequest(
+        @NotNull @Size(min = 1, max = 5) List<@NotNull @Valid Item> items) {
 
     /**
      * @param paramKey 参数键

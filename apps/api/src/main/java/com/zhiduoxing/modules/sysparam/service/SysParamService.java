@@ -34,6 +34,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  * 系统参数（API 设计 5.11，ADM-83–85）：只保存参数值，业务含义和生效逻辑在使用方（M8、M9）。
  *
  * <p>业务读取走 Redis 缓存（架构 M12）：5 个参数整体缓存在一个键里；保存的事务提交后删除该键，下次读取从数据库重新加载。 删除失败时最迟随 TTL 过期更新。
+ * 已知窗口：读取方在提交前查到旧值、在删除之后才写回缓存时，旧值最多保留一个 TTL；Redis 不可用时读取直接报错，不回退数据库。
  */
 @Service
 public class SysParamService {

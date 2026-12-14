@@ -48,9 +48,13 @@ const groups = computed(() => {
   return result
 })
 
-const changedParams = computed(() =>
-  params.value.filter((param) => drafts.value[param.paramKey] !== String(param.paramValue)),
-)
+/** 按数值比较："03"、" 3" 与 3 视为未修改；非整数内容视为已修改，由校验提示 */
+function isChanged(param: SysParam) {
+  const text = drafts.value[param.paramKey]?.trim() ?? ''
+  return !/^-?\d+$/.test(text) || Number(text) !== param.paramValue
+}
+
+const changedParams = computed(() => params.value.filter(isChanged))
 const dirty = computed(() => changedParams.value.length > 0)
 
 /** 与后端一致：必须为整数且在允许范围内 */
@@ -169,7 +173,7 @@ onMounted(() => {
           >学员端刷题与模拟面试的业务参数 · 每次修改都会记入操作日志</span
         >
       </div>
-      <div v-if="canUpdate && params.length > 0" class="param-page__actions">
+      <div v-if="canUpdate && params.length > 0 && !loadFailed" class="param-page__actions">
         <el-button :disabled="!dirty || saving" @click="resetDrafts">放弃修改</el-button>
         <el-button type="primary" :disabled="!dirty" :loading="saving" @click="save">
           <IconCheck v-if="!saving" :size="16" aria-hidden="true" />

@@ -162,6 +162,12 @@ class SysParamTest {
         saveRaw(superAdmin, Map.of("items", List.of(Map.of("paramKey", "interview.daily_limit"))))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors[0].field").value("items[0].paramValue"));
+        saveRaw(
+                        superAdmin,
+                        java.util.Collections.singletonMap(
+                                "items", java.util.Collections.singletonList(null)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("items[0]"));
         saveRaw(superAdmin, Map.of("items", List.of()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors[0].field").value("items"));
