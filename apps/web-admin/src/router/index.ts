@@ -1,13 +1,18 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
+import { fetchCurrentUser } from '@/api/auth'
 import AdminLayout from '@/layouts/AdminLayout.vue'
+import { pinia } from '@/stores'
+import { useSessionStore } from '@/stores/session'
 
 declare module 'vue-router' {
   interface RouteMeta {
     title?: string
     /** 所属菜单的路由名：子页面据此高亮父菜单，并生成"父页面 / 子页面"面包屑 */
     menu?: string
-    /** 访问权限点，预留给 M2 路由守卫；真正的权限校验在后端 */
+    /** 访问权限点，预留给后续按权限控制导航；真正的权限校验在后端 */
     permission?: string
+    /** 需要登录才能访问（主布局及其子页面） */
+    requiresAuth?: boolean
   }
 }
 
@@ -148,6 +153,7 @@ const router = createRouter({
       path: '/',
       component: AdminLayout,
       redirect: { name: 'dashboard' },
+      meta: { requiresAuth: true },
       children: layoutChildren,
     },
     {
@@ -159,7 +165,26 @@ const router = createRouter({
   ],
 })
 
-// 登录态与权限点拦截随 M2 在此接入 beforeEach；守卫只做前端导航控制。
+/** 登录态拦截只做前端导航控制，真正的认证在后端。 */
+router.beforeEach(async (to) => {
+  const session = useSessionStore(pinia)
+  if (to.name === 'login') {
+    return session.isLoggedIn ? { name: 'dashboard' } : true
+  }
+  if (!to.matched.some((record) => record.meta.requiresAuth)) return true
+  if (!session.isLoggedIn) {
+    return { name: 'login', query: { redirect: to.fullPath } }
+  }
+  if (!session.user) {
+    // 刷新页面后只剩令牌，补取当前用户；令牌失效时请求封装已清除登录态
+    try {
+      session.setUser(await fetchCurrentUser())
+    } catch {
+      if (!session.isLoggedIn) return { name: 'login', query: { redirect: to.fullPath } }
+    }
+  }
+  return true
+})
 
 router.afterEach((to) => {
   const title = to.meta.title

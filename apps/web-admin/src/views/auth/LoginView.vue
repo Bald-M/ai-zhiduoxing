@@ -1,28 +1,68 @@
 <script setup lang="ts">
-import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
-import { reactive, ref, useTemplateRef } from 'vue'
+import { ApiError } from '@zhiduoxing/shared'
+import type { FormInstance, FormRules } from 'element-plus'
+import { reactive, ref, useTemplateRef, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { login } from '@/api/auth'
 import logoUrl from '@/assets/logo.png'
 import { IconEye, IconEyeOff, IconLock, IconUser } from '@/icons'
+import { useSessionStore } from '@/stores/session'
 
 interface LoginForm {
   username: string
   password: string
 }
 
-const formRef = useTemplateRef<FormInstance>('form')
+/** 与后台登录账号规则一致（API 设计 2.7） */
+const USERNAME_PATTERN = /^[A-Za-z0-9_]{4,32}$/
+
+const route = useRoute()
+const router = useRouter()
+const session = useSessionStore()
+
+const formRef = useTemplateRef<FormInstance>('loginForm')
 const form = reactive<LoginForm>({ username: '', password: '' })
 const passwordVisible = ref(false)
+const submitting = ref(false)
+const errorMessage = ref('')
 
 const rules: FormRules<LoginForm> = {
-  username: [{ required: true, message: '请输入账号', trigger: 'blur' }],
+  username: [
+    { required: true, message: '请输入账号', trigger: 'blur' },
+    { pattern: USERNAME_PATTERN, message: '账号为 4–32 位字母、数字或下划线', trigger: 'blur' },
+  ],
   password: [{ required: true, message: '请输入密码', trigger: 'blur' }],
 }
 
+// 修改输入后收起上一次的登录失败提示
+watch(form, () => {
+  errorMessage.value = ''
+})
+
+/** 只接受站内路径，防止 redirect 参数把用户带到外部网站 */
+function redirectTarget(): string {
+  const redirect = route.query.redirect
+  if (typeof redirect === 'string' && redirect.startsWith('/') && !/^\/[\/\\]/.test(redirect)) {
+    return redirect
+  }
+  return '/'
+}
+
 async function submit() {
+  if (submitting.value) return
   const valid = await formRef.value?.validate().catch(() => false)
   if (!valid) return
-  // 登录接口 ADM-01 随 M2 模块接入
-  ElMessage.info('登录功能暂未接入')
+  submitting.value = true
+  errorMessage.value = ''
+  try {
+    const result = await login({ username: form.username.trim(), password: form.password })
+    session.signIn(result.token, result.user)
+    await router.replace(redirectTarget())
+  } catch (error) {
+    errorMessage.value = error instanceof ApiError ? error.message : '登录失败，请稍后重试'
+  } finally {
+    submitting.value = false
+  }
 }
 </script>
 
@@ -51,7 +91,7 @@ async function submit() {
         </div>
 
         <el-form
-          ref="form"
+          ref="loginForm"
           class="login-form"
           :model="form"
           :rules="rules"
@@ -85,7 +125,22 @@ async function submit() {
               </template>
             </el-input>
           </el-form-item>
-          <el-button class="login-form__submit" type="primary" native-type="submit">登录</el-button>
+          <el-alert
+            v-if="errorMessage"
+            class="login-form__error"
+            :title="errorMessage"
+            type="error"
+            :closable="false"
+            show-icon
+          />
+          <el-button
+            class="login-form__submit"
+            type="primary"
+            native-type="submit"
+            :loading="submitting"
+          >
+            {{ submitting ? '登录中…' : '登录' }}
+          </el-button>
         </el-form>
 
         <p class="login-card__hint">忘记密码请联系超级管理员重置</p>
@@ -238,6 +293,10 @@ async function submit() {
   background: transparent;
   color: #8a9690;
   cursor: pointer;
+}
+
+.login-form__error {
+  margin-bottom: 16px;
 }
 
 .login-form__submit {
