@@ -11,6 +11,8 @@ class CatalogUniqueConstraintErrorCodes implements UniqueConstraintErrorCodes {
 
     @Override
     public Map<String, ErrorCode> mappings() {
-        return Map.of("uk_subject_name", SubjectErrorCode.SUBJECT_NAME_DUPLICATED);
+        return Map.of(
+                "uk_subject_name", SubjectErrorCode.SUBJECT_NAME_DUPLICATED,
+                "uk_subject_stage_name", SubjectErrorCode.SUBJECT_STAGE_NAME_DUPLICATED);
     }
 }

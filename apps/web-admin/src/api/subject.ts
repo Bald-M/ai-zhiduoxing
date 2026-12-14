@@ -43,3 +43,45 @@ export function reorderSubjects(ids: number[]) {
 export function deleteSubject(subjectId: number) {
   return http.delete<null>(`/admin/subjects/${subjectId}`)
 }
+
+/** ADM-16 学科阶段列表项 */
+export interface SubjectStageListItem {
+  subjectStageId: number
+  /** 派生：学科内按排序的序号，从 1 开始 */
+  stageNo: number
+  name: string
+  sortOrder: number
+  /** 以下数量均含停用的课程和题目 */
+  courseCount: number
+  practiceQuestionCount: number
+  interviewQuestionCount: number
+}
+
+/** ADM-16 学科阶段列表（不分页，按排序） */
+export function fetchSubjectStages(subjectId: number) {
+  return http.get<SubjectStageListItem[]>(`/admin/subjects/${subjectId}/stages`)
+}
+
+/** ADM-17 新增学科阶段；错误由弹窗自行展示 */
+export function createSubjectStage(subjectId: number, name: string) {
+  return http.post<{ subjectStageId: number }>(
+    `/admin/subjects/${subjectId}/stages`,
+    { name },
+    { silent: true },
+  )
+}
+
+/** ADM-18 编辑学科阶段名；错误由弹窗自行展示 */
+export function updateSubjectStage(stageId: number, name: string) {
+  return http.put<null>(`/admin/subject-stages/${stageId}`, { name }, { silent: true })
+}
+
+/** ADM-19 学科阶段排序：提交该学科全部阶段 ID */
+export function reorderSubjectStages(subjectId: number, ids: number[]) {
+  return http.put<null>(`/admin/subjects/${subjectId}/stages/order`, { ids })
+}
+
+/** ADM-20 删除学科阶段；被拒原因由页面弹窗展示 */
+export function deleteSubjectStage(stageId: number) {
+  return http.delete<null>(`/admin/subject-stages/${stageId}`, { silent: true })
+}

@@ -11,8 +11,9 @@ import {
 import { IconGripVertical, IconPencil, IconPlus, IconTrash } from '@/icons'
 import { useSessionStore } from '@/stores/session'
 import SubjectFormDialog from './components/SubjectFormDialog.vue'
+import SubjectStagePanel from './components/SubjectStagePanel.vue'
 
-/** A03 学科管理：左侧学科列表（拖动排序、启停），右侧当前学科及其阶段（API 设计 ADM-10–15） */
+/** A03 学科管理：左侧学科列表（拖动排序、启停），右侧当前学科及其阶段（API 设计 ADM-10–20） */
 const session = useSessionStore()
 
 const subjects = ref<SubjectListItem[]>([])
@@ -277,39 +278,28 @@ onMounted(() => loadSubjects())
         </div>
       </nav>
 
-      <section v-if="selectedSubject" class="subject-card stage-panel">
-        <div class="stage-panel__header">
-          <div class="stage-panel__heading">
-            <h2 class="stage-panel__title">{{ selectedSubject.name }} · 学科阶段</h2>
-            <p class="stage-panel__subtitle">
-              课程、刷题题目和面试题都按阶段归类；阶段支持新增、编辑和排序
-            </p>
-          </div>
-          <div class="stage-panel__actions">
-            <el-button v-if="canUpdate" class="stage-panel__button" @click="openEdit">
-              <IconPencil :size="16" aria-hidden="true" />
-              <span>编辑学科</span>
-            </el-button>
-            <el-button
-              v-if="canDelete"
-              class="stage-panel__button"
-              type="danger"
-              plain
-              @click="removeSubject"
-            >
-              <IconTrash :size="16" aria-hidden="true" />
-              <span>删除</span>
-            </el-button>
-          </div>
-        </div>
-        <!-- 学科阶段的列表、新增、编辑和排序（ADM-16–20）在下一任务实现，这里先保留区域 -->
-        <div class="stage-panel__placeholder">
-          <el-empty
-            :image-size="80"
-            :description="`${selectedSubject.stageCount} 个学科阶段 · 阶段管理将在后续版本开放`"
-          />
-        </div>
-      </section>
+      <SubjectStagePanel
+        v-if="selectedSubject"
+        :subject="selectedSubject"
+        @stage-count-change="(count) => (selectedSubject!.stageCount = count)"
+      >
+        <template #subject-actions>
+          <el-button v-if="canUpdate" class="stage-panel__button" @click="openEdit">
+            <IconPencil :size="16" aria-hidden="true" />
+            <span>编辑学科</span>
+          </el-button>
+          <el-button
+            v-if="canDelete"
+            class="stage-panel__button"
+            type="danger"
+            plain
+            @click="removeSubject"
+          >
+            <IconTrash :size="16" aria-hidden="true" />
+            <span>删除</span>
+          </el-button>
+        </template>
+      </SubjectStagePanel>
     </div>
 
     <SubjectFormDialog
@@ -532,48 +522,6 @@ onMounted(() => loadSubjects())
   background: #b4beb9;
 }
 
-.stage-panel {
-  display: flex;
-  flex-direction: column;
-  padding: 20px 24px 24px;
-}
-
-.stage-panel__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 16px;
-}
-
-.stage-panel__heading {
-  min-width: 0;
-}
-
-.stage-panel__title {
-  overflow: hidden;
-  margin: 0;
-  color: #14231e;
-  font-size: 18px;
-  font-weight: 700;
-  line-height: 26px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.stage-panel__subtitle {
-  margin: 4px 0 0;
-  color: #8a9690;
-  font-size: 13px;
-  line-height: 19px;
-}
-
-.stage-panel__actions {
-  display: flex;
-  flex-shrink: 0;
-  gap: 8px;
-}
-
 .stage-panel__button {
   height: 36px;
   margin: 0;
@@ -588,14 +536,5 @@ onMounted(() => loadSubjects())
 .stage-panel__button:not(.el-button--danger) {
   border-color: #c9d2cd;
   color: #14231e;
-}
-
-.stage-panel__placeholder {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 264px;
-  border-radius: 8px;
-  background: #f6f8f7;
 }
 </style>
