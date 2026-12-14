@@ -28,7 +28,8 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 /**
  * 后台写接口的操作日志（API 设计 2.10）。切在 Controller 方法上，业务事务此时已提交或回滚，失败日志不会被一起回滚。
  *
- * <p>参数校验失败（400）、未登录（401）、无权限（403）不记：前两者和权限拦截都发生在进入方法之前，切面不会执行；Service 内抛出的同类状态的异常也按状态跳过。
+ * <p>参数校验失败（400）、未登录（401）、缺少权限点（403 FORBIDDEN）不记：前两者和权限拦截都发生在进入方法之前，切面不会执行；Service 内抛出的同类异常也跳过。
+ * 业务规则拒绝的 403（如 SUPER_ADMIN_REQUIRED，越权操作超级管理员）记为失败，便于审计越权尝试。
  */
 @Aspect
 @Component
@@ -37,7 +38,7 @@ class AuditLogAspect {
     private static final Logger log = LoggerFactory.getLogger(AuditLogAspect.class);
 
     private static final Set<HttpStatus> UNLOGGED_STATUSES =
-            Set.of(HttpStatus.BAD_REQUEST, HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN);
+            Set.of(HttpStatus.BAD_REQUEST, HttpStatus.UNAUTHORIZED);
 
     private final OperationLogService operationLogService;
     private final OperationLogMapper operationLogMapper;
@@ -70,9 +71,10 @@ class AuditLogAspect {
     /** 与全局异常处理返回的 message 一致；不需要记日志的异常返回空。 */
     private Optional<String> failureMessage(Throwable ex) {
         if (ex instanceof BizException biz) {
-            return UNLOGGED_STATUSES.contains(biz.getErrorCode().httpStatus())
-                    ? Optional.empty()
-                    : Optional.of(biz.getMessage());
+            boolean unlogged =
+                    UNLOGGED_STATUSES.contains(biz.getErrorCode().httpStatus())
+                            || biz.getErrorCode() == CommonErrorCode.FORBIDDEN;
+            return unlogged ? Optional.empty() : Optional.of(biz.getMessage());
         }
         if (ex instanceof ConstraintViolationException) {
             return Optional.empty();

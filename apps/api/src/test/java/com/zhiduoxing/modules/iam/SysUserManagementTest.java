@@ -475,6 +475,15 @@ class SysUserManagementTest {
                                 tag + "x"))
                 .isZero();
         assertThat(roleIdsOf(normal)).containsExactly(contentRole);
+        // 业务规则拒绝的 403 记为失败日志，便于审计越权尝试（API 设计 2.10）
+        assertThat(lastLog(otherSuper))
+                .containsEntry("operation_type", "RESET_PASSWORD")
+                .containsEntry("result", "FAILURE")
+                .containsEntry("result_message", "需要超级管理员才能执行");
+        assertThat(logsOf(otherSuper))
+                .filteredOn(log -> "FAILURE".equals(log.get("result")))
+                .extracting(log -> log.get("operation_type"))
+                .containsExactly("UPDATE", "UPDATE", "DISABLE", "RESET_PASSWORD");
 
         // 非超级管理员可以正常管理普通用户
         perform(

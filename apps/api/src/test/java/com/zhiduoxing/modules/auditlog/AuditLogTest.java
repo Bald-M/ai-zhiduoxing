@@ -17,7 +17,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-/** 通用操作日志切面（API 设计 2.10）：写接口成功、失败都记；400、401、403 不记。经测试探针接口 /api/admin/probe/audit 验证。 */
+/**
+ * 通用操作日志切面（API 设计 2.10）：写接口成功、失败都记；400、401 和缺少权限点的 403 不记，业务规则拒绝的 403 记为失败。经测试探针接口
+ * /api/admin/probe/audit 验证。
+ */
 @IntegrationTest
 class AuditLogTest {
 
