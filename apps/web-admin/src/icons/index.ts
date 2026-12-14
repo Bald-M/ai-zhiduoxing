@@ -6,6 +6,7 @@ export {
   Check as IconCheck,
   ChevronRight as IconChevronRight,
   Eye as IconEye,
+  GripVertical as IconGripVertical,
   EyeOff as IconEyeOff,
   Layers as IconLayers,
   LayoutDashboard as IconLayoutDashboard,
