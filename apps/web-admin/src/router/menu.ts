@@ -18,7 +18,7 @@ export interface MenuItem {
   routeName: string
   title: string
   icon: Component
-  /** 查看权限点（`<menu_code>:view`，API 设计 4）。预留给 M2 按权限过滤菜单，目前不过滤 */
+  /** 查看权限点（`<menu_code>:view`，API 设计 2.4），没有时不显示该菜单 */
   permission: string
 }
 
@@ -93,4 +93,17 @@ export function findMenuEntry(routeName: string) {
     if (item) return { group, item }
   }
   return null
+}
+
+/** 按权限点过滤菜单，去掉没有可见菜单的分组 */
+export function visibleMenuGroups(hasPermission: (permission: string) => boolean): MenuGroup[] {
+  return MENU_GROUPS.map((group) => ({
+    ...group,
+    items: group.items.filter((item) => hasPermission(item.permission)),
+  })).filter((group) => group.items.length > 0)
+}
+
+/** 第一个有权限的菜单：登录后的落地页和访问无权页面时的去处；一个都没有时返回 null */
+export function firstAccessibleMenu(hasPermission: (permission: string) => boolean) {
+  return visibleMenuGroups(hasPermission)[0]?.items[0] ?? null
 }

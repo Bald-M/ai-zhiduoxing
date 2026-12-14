@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { fetchCurrentUser } from '@/api/auth'
+import { firstAccessibleMenu } from '@/router/menu'
 import AdminLayout from '@/layouts/AdminLayout.vue'
 import { pinia } from '@/stores'
 import { useSessionStore } from '@/stores/session'
@@ -9,7 +10,7 @@ declare module 'vue-router' {
     title?: string
     /** 所属菜单的路由名：子页面据此高亮父菜单，并生成"父页面 / 子页面"面包屑 */
     menu?: string
-    /** 访问权限点，预留给后续按权限控制导航；真正的权限校验在后端 */
+    /** 访问权限点：没有时路由守卫改去第一个有权限的菜单；真正的权限校验在后端 */
     permission?: string
     /** 需要登录才能访问（主布局及其子页面） */
     requiresAuth?: boolean
@@ -138,6 +139,12 @@ const layoutChildren: RouteRecordRaw[] = [
     component: () => import('@/views/system/SysParamView.vue'),
     meta: { title: '参数配置', menu: 'sys-params', permission: 'sys_param:view' },
   },
+  {
+    path: 'forbidden',
+    name: 'forbidden',
+    component: () => import('@/views/error/ForbiddenView.vue'),
+    meta: { title: '暂无权限' },
+  },
 ]
 
 const router = createRouter({
@@ -169,7 +176,7 @@ const router = createRouter({
 router.beforeEach(async (to) => {
   const session = useSessionStore(pinia)
   if (to.name === 'login') {
-    return session.isLoggedIn ? { name: 'dashboard' } : true
+    return session.isLoggedIn ? { path: '/' } : true
   }
   if (!to.matched.some((record) => record.meta.requiresAuth)) return true
   if (!session.isLoggedIn) {
@@ -182,6 +189,12 @@ router.beforeEach(async (to) => {
     } catch {
       if (!session.isLoggedIn) return { name: 'login', query: { redirect: to.fullPath } }
     }
+  }
+  const permission = to.meta.permission
+  if (permission && !session.hasPermission(permission)) {
+    // 没有该页面权限（含登录后默认落地的数据看板）：改去第一个有权限的菜单
+    const fallback = firstAccessibleMenu(session.hasPermission)
+    return fallback ? { name: fallback.routeName } : { name: 'forbidden' }
   }
   return true
 })

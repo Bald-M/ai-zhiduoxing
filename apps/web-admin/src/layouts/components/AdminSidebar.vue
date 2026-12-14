@@ -2,7 +2,8 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import logoUrl from '@/assets/logo.png'
-import { MENU_GROUPS } from '@/router/menu'
+import { firstAccessibleMenu, visibleMenuGroups } from '@/router/menu'
+import { useSessionStore } from '@/stores/session'
 
 defineProps<{
   /** 折叠时只显示图标（原型 A02b），悬停显示菜单名 */
@@ -10,13 +11,20 @@ defineProps<{
 }>()
 
 const route = useRoute()
+const session = useSessionStore()
+// 只显示有查看权限的菜单（体验优化，接口权限由后端校验）
+const menuGroups = computed(() => visibleMenuGroups(session.hasPermission))
+const homeRoute = computed(() => {
+  const first = firstAccessibleMenu(session.hasPermission)
+  return first ? { name: first.routeName } : { name: 'forbidden' }
+})
 // 子页面（如编辑课程）通过 meta.menu 高亮所属的列表页菜单
 const activeMenu = computed(() => route.meta.menu)
 </script>
 
 <template>
   <aside class="admin-sidebar" :class="{ 'is-collapsed': collapsed }">
-    <RouterLink class="sidebar-brand" :to="{ name: 'dashboard' }" aria-label="AI-智多星 管理后台">
+    <RouterLink class="sidebar-brand" :to="homeRoute" aria-label="AI-智多星 管理后台">
       <img class="sidebar-brand__logo" :src="logoUrl" alt="" />
       <template v-if="!collapsed">
         <span class="sidebar-brand__name">AI-智多星</span>
@@ -25,7 +33,7 @@ const activeMenu = computed(() => route.meta.menu)
     </RouterLink>
 
     <nav class="sidebar-menu">
-      <section v-for="group in MENU_GROUPS" :key="group.title" class="sidebar-group">
+      <section v-for="group in menuGroups" :key="group.title" class="sidebar-group">
         <div v-if="collapsed" class="sidebar-group__divider" role="separator"></div>
         <div v-else class="sidebar-group__title">{{ group.title }}</div>
         <el-tooltip

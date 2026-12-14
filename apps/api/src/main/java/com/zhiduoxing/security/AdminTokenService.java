@@ -2,11 +2,15 @@ package com.zhiduoxing.security;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.Set;
+import org.springframework.data.redis.connection.RedisStringCommands.SetOption;
+import org.springframework.data.redis.core.RedisCallback;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.types.Expiration;
 import org.springframework.stereotype.Service;
 
 /** 后台令牌：存放在 Redis，有效期 8 小时、不续期；会话中保存用户的权限并集。退出登录吊销当前令牌，被停用或删除时吊销全部令牌（架构 D8）。 与学员令牌分属不同键空间，互不通用。 */
@@ -54,6 +58,30 @@ public class AdminTokenService {
             redis.delete(tokens.stream().map(token -> TOKEN_KEY_PREFIX + token).toList());
         }
         redis.delete(userTokensKey);
+    }
+
+    /** 用新的权限集合改写该用户全部有效令牌的会话，保持各令牌剩余有效期不变（角色或角色权限变更时调用，API 设计 2.3）。 已过期的令牌不会被重新写入。 */
+    public void refresh(AdminPrincipal principal) {
+        Set<String> tokens = redis.opsForSet().members(USER_TOKENS_KEY_PREFIX + principal.userId());
+        if (tokens == null || tokens.isEmpty()) {
+            return;
+        }
+        byte[] json = toJson(principal).getBytes(StandardCharsets.UTF_8);
+        redis.executePipelined(
+                (RedisCallback<Object>)
+                        connection -> {
+                            for (String token : tokens) {
+                                connection
+                                        .stringCommands()
+                                        .set(
+                                                (TOKEN_KEY_PREFIX + token)
+                                                        .getBytes(StandardCharsets.UTF_8),
+                                                json,
+                                                Expiration.keepTtl(),
+                                                SetOption.ifPresent());
+                            }
+                            return null;
+                        });
     }
 
     private String toJson(AdminPrincipal principal) {
