@@ -2,7 +2,11 @@ package com.zhiduoxing.testsupport;
 
 import com.zhiduoxing.common.error.BizException;
 import com.zhiduoxing.common.error.CommonErrorCode;
+import com.zhiduoxing.common.error.ErrorCode;
 import com.zhiduoxing.common.response.ApiResponse;
+import com.zhiduoxing.modules.auditlog.aop.AuditContext;
+import com.zhiduoxing.modules.auditlog.aop.AuditLog;
+import com.zhiduoxing.modules.auditlog.aop.OperationType;
 import com.zhiduoxing.security.AdminPrincipal;
 import com.zhiduoxing.security.AppPrincipal;
 import com.zhiduoxing.security.RequirePermission;
@@ -11,8 +15,11 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotBlank;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Map;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -24,9 +31,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class ProbeController {
 
     private final JdbcTemplate jdbcTemplate;
+    private final TransactionTemplate transactionTemplate;
 
-    public ProbeController(JdbcTemplate jdbcTemplate) {
+    public ProbeController(JdbcTemplate jdbcTemplate, TransactionTemplate transactionTemplate) {
         this.jdbcTemplate = jdbcTemplate;
+        this.transactionTemplate = transactionTemplate;
     }
 
     @GetMapping("/api/app/probe")
@@ -42,6 +51,34 @@ public class ProbeController {
     @PostMapping("/api/admin/probe/course")
     @RequirePermission("course:update")
     public ApiResponse<Void> adminCourseUpdate() {
+        return ApiResponse.ok();
+    }
+
+    /** 操作日志探针：先填写操作对象，再按 outcome 成功或失败。rollback 在事务中写入一个角色后抛出业务异常，用于验证失败日志不随业务回滚。 */
+    @PostMapping("/api/admin/probe/audit")
+    @RequirePermission("course:update")
+    @AuditLog(module = "course", operationType = OperationType.UPDATE)
+    public ApiResponse<Void> audit(
+            @Valid @RequestBody ProbeRequest request, @RequestParam String outcome) {
+        AuditContext.setTarget("COURSE", 7L, request.name());
+        AuditContext.setDetail(Map.of("before", 1, "after", 2));
+        switch (outcome) {
+            case "conflict" -> throw new BizException(ProbeErrorCodes.PROBE_CONFLICT);
+            case "service-validation" -> throw new BizException(CommonErrorCode.VALIDATION_FAILED);
+            case "service-forbidden" -> throw new BizException(CommonErrorCode.FORBIDDEN);
+            case "unexpected" -> throw new IllegalStateException("internal detail");
+            case "duplicate" -> duplicateRole();
+            case "rollback" ->
+                    transactionTemplate.executeWithoutResult(status -> {
+                        jdbcTemplate.update(
+                                "INSERT INTO sys_role (name, is_preset) VALUES (?, false)",
+                                request.name());
+                        throw new BizException(ProbeErrorCodes.PROBE_CONFLICT);
+                    });
+            default -> {
+                // 成功
+            }
+        }
         return ApiResponse.ok();
     }
 
@@ -85,6 +122,26 @@ public class ProbeController {
     @GetMapping("/api/app/probe/time")
     public ApiResponse<OffsetDateTime> time() {
         return ApiResponse.ok(OffsetDateTime.of(2026, 12, 8, 6, 20, 0, 0, ZoneOffset.UTC));
+    }
+
+    /** 探针业务错误码。 */
+    enum ProbeErrorCodes implements ErrorCode {
+        PROBE_CONFLICT;
+
+        @Override
+        public String code() {
+            return name();
+        }
+
+        @Override
+        public HttpStatus httpStatus() {
+            return HttpStatus.CONFLICT;
+        }
+
+        @Override
+        public String defaultMessage() {
+            return "探针业务冲突";
+        }
     }
 
     /** 校验探针请求体。 */

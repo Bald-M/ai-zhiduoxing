@@ -1,0 +1,122 @@
+package com.zhiduoxing.modules.auditlog.aop;
+
+import com.zhiduoxing.common.error.BizException;
+import com.zhiduoxing.common.error.CommonErrorCode;
+import com.zhiduoxing.common.error.ErrorCode;
+import com.zhiduoxing.common.web.ClientIpResolver;
+import com.zhiduoxing.common.web.UniqueConstraintErrorResolver;
+import com.zhiduoxing.modules.auditlog.mapper.OperationLogMapper;
+import com.zhiduoxing.modules.auditlog.service.OperationLogRecord;
+import com.zhiduoxing.modules.auditlog.service.OperationLogService;
+import com.zhiduoxing.security.AdminPrincipal;
+import jakarta.validation.ConstraintViolationException;
+import java.util.Optional;
+import java.util.Set;
+import org.aspectj.lang.ProceedingJoinPoint;
+import org.aspectj.lang.annotation.Around;
+import org.aspectj.lang.annotation.Aspect;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Component;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
+
+/**
+ * 后台写接口的操作日志（API 设计 2.10）。切在 Controller 方法上，业务事务此时已提交或回滚，失败日志不会被一起回滚。
+ *
+ * <p>参数校验失败（400）、未登录（401）、无权限（403）不记：前两者和权限拦截都发生在进入方法之前，切面不会执行；Service 内抛出的同类状态的异常也按状态跳过。
+ */
+@Aspect
+@Component
+class AuditLogAspect {
+
+    private static final Logger log = LoggerFactory.getLogger(AuditLogAspect.class);
+
+    private static final Set<HttpStatus> UNLOGGED_STATUSES =
+            Set.of(HttpStatus.BAD_REQUEST, HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN);
+
+    private final OperationLogService operationLogService;
+    private final OperationLogMapper operationLogMapper;
+    private final UniqueConstraintErrorResolver uniqueConstraintErrorResolver;
+
+    AuditLogAspect(
+            OperationLogService operationLogService,
+            OperationLogMapper operationLogMapper,
+            UniqueConstraintErrorResolver uniqueConstraintErrorResolver) {
+        this.operationLogService = operationLogService;
+        this.operationLogMapper = operationLogMapper;
+        this.uniqueConstraintErrorResolver = uniqueConstraintErrorResolver;
+    }
+
+    @Around("@annotation(auditLog)")
+    Object around(ProceedingJoinPoint joinPoint, AuditLog auditLog) throws Throwable {
+        AuditContext.Entry entry = AuditContext.begin();
+        try {
+            Object result = joinPoint.proceed();
+            write(auditLog, entry, true, null);
+            return result;
+        } catch (Throwable ex) {
+            failureMessage(ex).ifPresent(message -> write(auditLog, entry, false, message));
+            throw ex;
+        } finally {
+            AuditContext.end();
+        }
+    }
+
+    /** 与全局异常处理返回的 message 一致；不需要记日志的异常返回空。 */
+    private Optional<String> failureMessage(Throwable ex) {
+        if (ex instanceof BizException biz) {
+            return UNLOGGED_STATUSES.contains(biz.getErrorCode().httpStatus())
+                    ? Optional.empty()
+                    : Optional.of(biz.getMessage());
+        }
+        if (ex instanceof ConstraintViolationException) {
+            return Optional.empty();
+        }
+        ErrorCode errorCode = CommonErrorCode.INTERNAL_ERROR;
+        if (ex instanceof DuplicateKeyException duplicate) {
+            errorCode = uniqueConstraintErrorResolver.resolve(duplicate).orElse(errorCode);
+        }
+        return Optional.of(errorCode.defaultMessage());
+    }
+
+    private void write(
+            AuditLog auditLog, AuditContext.Entry entry, boolean success, String resultMessage) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null
+                || !(authentication.getPrincipal() instanceof AdminPrincipal principal)) {
+            return;
+        }
+        String operatorName;
+        try {
+            operatorName = operationLogMapper.selectOperatorName(principal.userId());
+        } catch (RuntimeException ex) {
+            // 日志写入失败不影响业务结果
+            log.error("操作日志查询操作人失败：operatorId={}", principal.userId(), ex);
+            operatorName = null;
+        }
+        operationLogService.record(
+                new OperationLogRecord(
+                        principal.userId(),
+                        operatorName != null ? operatorName : Long.toString(principal.userId()),
+                        auditLog.module(),
+                        auditLog.operationType().name(),
+                        entry.targetType,
+                        entry.targetId,
+                        entry.targetDesc,
+                        success,
+                        resultMessage,
+                        entry.detail,
+                        clientIp()));
+    }
+
+    private static String clientIp() {
+        return RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attrs
+                ? ClientIpResolver.resolve(attrs.getRequest())
+                : null;
+    }
+}

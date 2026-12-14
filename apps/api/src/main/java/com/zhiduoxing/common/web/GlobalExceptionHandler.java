@@ -5,17 +5,13 @@ import com.fasterxml.jackson.databind.exc.MismatchedInputException;
 import com.zhiduoxing.common.error.BizException;
 import com.zhiduoxing.common.error.CommonErrorCode;
 import com.zhiduoxing.common.error.ErrorCode;
-import com.zhiduoxing.common.error.UniqueConstraintErrorCodes;
 import com.zhiduoxing.common.response.ApiResponse;
 import com.zhiduoxing.common.response.ErrorItem;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.ElementKind;
 import jakarta.validation.Path;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Collectors;
-import org.postgresql.util.PSQLException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
@@ -44,12 +40,10 @@ public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
-    private final Map<String, ErrorCode> uniqueConstraintErrorCodes;
+    private final UniqueConstraintErrorResolver uniqueConstraintErrorResolver;
 
-    public GlobalExceptionHandler(List<UniqueConstraintErrorCodes> uniqueConstraintMappings) {
-        Map<String, ErrorCode> merged = new HashMap<>();
-        uniqueConstraintMappings.forEach(mapping -> merged.putAll(mapping.mappings()));
-        this.uniqueConstraintErrorCodes = Map.copyOf(merged);
+    public GlobalExceptionHandler(UniqueConstraintErrorResolver uniqueConstraintErrorResolver) {
+        this.uniqueConstraintErrorResolver = uniqueConstraintErrorResolver;
     }
 
     @ExceptionHandler(BizException.class)
@@ -140,11 +134,10 @@ public class GlobalExceptionHandler {
     /** 唯一约束冲突：按约束名映射为业务错误码（409）；未登记的约束属于未预期错误。 */
     @ExceptionHandler(DuplicateKeyException.class)
     public ResponseEntity<ApiResponse<Object>> handleDuplicateKey(DuplicateKeyException ex) {
-        ErrorCode errorCode = uniqueConstraintErrorCodes.get(constraintName(ex));
-        if (errorCode == null) {
-            return handleUnexpected(ex);
-        }
-        return respond(errorCode, null);
+        return uniqueConstraintErrorResolver
+                .resolve(ex)
+                .map(errorCode -> respond(errorCode, null))
+                .orElseGet(() -> handleUnexpected(ex));
     }
 
     @ExceptionHandler(MissingServletRequestPartException.class)
@@ -213,15 +206,6 @@ public class GlobalExceptionHandler {
         return reference.getFieldName() != null
                 ? "." + reference.getFieldName()
                 : "[" + reference.getIndex() + "]";
-    }
-
-    private static String constraintName(Throwable ex) {
-        for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
-            if (cause instanceof PSQLException psql && psql.getServerErrorMessage() != null) {
-                return psql.getServerErrorMessage().getConstraint();
-            }
-        }
-        return null;
     }
 
     /** 去掉方法名、参数名节点，保留对象内的字段路径，如 options[1].content。 */

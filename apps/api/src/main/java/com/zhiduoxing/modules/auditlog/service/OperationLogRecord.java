@@ -12,6 +12,7 @@ package com.zhiduoxing.modules.auditlog.service;
  * @param targetDesc 操作对象描述
  * @param success 是否成功
  * @param resultMessage 失败原因（即响应的 message）
+ * @param detail 结构化明细，序列化为 JSON；没有时为空
  * @param clientIp 客户端 IP
  */
 public record OperationLogRecord(
@@ -24,4 +25,5 @@ public record OperationLogRecord(
         String targetDesc,
         boolean success,
         String resultMessage,
+        Object detail,
         String clientIp) {}

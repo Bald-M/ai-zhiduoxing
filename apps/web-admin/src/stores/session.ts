@@ -10,8 +10,12 @@ export const useSessionStore = defineStore('session', () => {
   /** 当前用户只保存在内存中，刷新后由路由守卫调用 ADM-03 重新获取 */
   const user = ref<CurrentUser | null>(null)
   const isLoggedIn = computed(() => token.value !== null)
-  /** 权限点，留给后续菜单和按钮的显隐使用 */
-  const permissions = computed(() => user.value?.permissions ?? [])
+  /** 权限点集合：菜单和按钮按它显隐，只是体验优化，真正的校验在后端（API 设计 2.4） */
+  const permissions = computed(() => new Set(user.value?.permissions ?? []))
+
+  function hasPermission(permission: string) {
+    return permissions.value.has(permission)
+  }
 
   function signIn(newToken: string, currentUser: CurrentUser) {
     token.value = newToken
@@ -29,5 +33,5 @@ export const useSessionStore = defineStore('session', () => {
     localStorage.removeItem(TOKEN_STORAGE_KEY)
   }
 
-  return { token, user, isLoggedIn, permissions, signIn, setUser, clear }
+  return { token, user, isLoggedIn, permissions, hasPermission, signIn, setUser, clear }
 })
