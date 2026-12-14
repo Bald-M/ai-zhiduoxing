@@ -3,10 +3,12 @@
  * 新增图标在此登记后再使用，其他文件不直接引入 lucide-vue-next（ESLint 约束）。
  */
 export {
+  ChevronRight as IconChevronRight,
   Eye as IconEye,
   EyeOff as IconEyeOff,
   Layers as IconLayers,
   LayoutDashboard as IconLayoutDashboard,
+  Info as IconInfo,
   Library as IconLibrary,
   ListChecks as IconListChecks,
   Lock as IconLock,
@@ -14,9 +16,12 @@ export {
   MessageSquareText as IconMessageSquareText,
   PanelLeftClose as IconPanelLeftClose,
   PanelLeftOpen as IconPanelLeftOpen,
+  Pencil as IconPencil,
+  Plus as IconPlus,
   Route as IconRoute,
   ScrollText as IconScrollText,
   Settings as IconSettings,
+  Trash2 as IconTrash,
   ShieldUser as IconShieldUser,
   User as IconUser,
   UserCog as IconUserCog,
