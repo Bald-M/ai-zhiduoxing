@@ -135,6 +135,43 @@ class AuditLogTest {
                 .isZero();
     }
 
+    @Test
+    void multipleTargetsAreLoggedOneEachAndEmptyTargetsSkipSuccessLog() throws Exception {
+        String name = uniqueName();
+
+        audit(superAdmin(), name, "multi", null).andExpect(status().isOk());
+        audit(superAdmin(), name, "multi-conflict", null).andExpect(status().isConflict());
+
+        assertThat(
+                        jdbcTemplate.queryForList(
+                                "SELECT target_id, target_desc, result, detail::text AS detail"
+                                        + " FROM sys_operation_log WHERE target_desc LIKE ? ORDER BY id",
+                                name + "-%"))
+                .extracting(row -> row.get("target_desc") + "/" + row.get("result"))
+                .containsExactly(
+                        name + "-1/SUCCESS",
+                        name + "-2/SUCCESS",
+                        name + "-1/FAILURE",
+                        name + "-2/FAILURE");
+        assertThat(logsOf(name)).isEmpty();
+
+        // 没有对象变化：成功不记；失败仍记一条，带 setTarget 填写的对象
+        long userId = adminAccounts.createUser("超管");
+        adminAccounts.assignRole(userId, adminAccounts.presetRoleId("SUPER_ADMIN"));
+        String bearer = adminAccounts.bearerOf(userId);
+        audit(bearer, name, "multi-empty", null).andExpect(status().isOk());
+        audit(bearer, name, "multi-empty-conflict", null).andExpect(status().isConflict());
+        assertThat(
+                        jdbcTemplate.queryForList(
+                                "SELECT result, target_desc FROM sys_operation_log WHERE operator_id = ?",
+                                userId))
+                .singleElement()
+                .satisfies(row ->
+                        assertThat(row)
+                                .containsEntry("result", "FAILURE")
+                                .containsEntry("target_desc", name));
+    }
+
     private String superAdmin() {
         return adminAccounts.newUserWithRole("超管", adminAccounts.presetRoleId("SUPER_ADMIN"));
     }

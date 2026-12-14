@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ElMessage } from 'element-plus'
 import { onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import {
   fetchModuleOptions,
   fetchOperationLogs,
@@ -45,10 +46,14 @@ function defaultFilters(): LogFilters {
   }
 }
 
+/** 其他页面可带 ?module= 进入，预选模块（如参数配置页"在操作日志中查看全部"） */
+const route = useRoute()
+const initialModule = typeof route.query.module === 'string' ? route.query.module : undefined
+
 /** 筛选栏正在编辑的条件；点"查询"后才生效 */
-const draft = ref<LogFilters>(defaultFilters())
+const draft = ref<LogFilters>({ ...defaultFilters(), module: initialModule })
 /** 当前列表使用的条件，翻页沿用它 */
-const applied = ref<LogFilters>(defaultFilters())
+const applied = ref<LogFilters>({ ...defaultFilters(), module: initialModule })
 
 const logs = ref<OperationLogListItem[]>([])
 const total = ref(0)

@@ -48,7 +48,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(BizException.class)
     public ResponseEntity<ApiResponse<Object>> handleBiz(BizException ex) {
-        return respond(ex.getErrorCode(), ex.getMessage(), ex.getData(), null);
+        return respond(ex.getErrorCode(), ex.getMessage(), ex.getData(), ex.getErrors());
     }
 
     /** 请求体（@RequestBody）和查询对象（@ModelAttribute）校验失败，一次返回全部字段错误。 */

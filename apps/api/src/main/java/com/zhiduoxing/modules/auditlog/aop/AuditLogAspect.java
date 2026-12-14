@@ -10,6 +10,7 @@ import com.zhiduoxing.modules.auditlog.service.OperationLogRecord;
 import com.zhiduoxing.modules.auditlog.service.OperationLogService;
 import com.zhiduoxing.security.AdminPrincipal;
 import jakarta.validation.ConstraintViolationException;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import org.aspectj.lang.ProceedingJoinPoint;
@@ -101,22 +102,36 @@ class AuditLogAspect {
             log.error("操作日志查询操作人失败：operatorId={}", principal.userId(), ex);
             operatorName = null;
         }
-        operationLogService.record(
-                new OperationLogRecord(
-                        principal.userId(),
-                        operatorName != null ? operatorName : Long.toString(principal.userId()),
-                        auditLog.module(),
-                        (entry.operationType != null
-                                        ? entry.operationType
-                                        : auditLog.operationType())
-                                .name(),
-                        entry.targetType,
-                        entry.targetId,
-                        entry.targetDesc,
-                        success,
-                        resultMessage,
-                        entry.detail,
-                        clientIp()));
+        String operator = operatorName != null ? operatorName : Long.toString(principal.userId());
+        String operationType =
+                (entry.operationType != null ? entry.operationType : auditLog.operationType())
+                        .name();
+        String clientIp = clientIp();
+        List<AuditContext.Target> targets = entry.targets;
+        if (targets == null || (targets.isEmpty() && !success)) {
+            targets =
+                    List.of(
+                            new AuditContext.Target(
+                                    entry.targetType,
+                                    entry.targetId,
+                                    entry.targetDesc,
+                                    entry.detail));
+        }
+        for (AuditContext.Target target : targets) {
+            operationLogService.record(
+                    new OperationLogRecord(
+                            principal.userId(),
+                            operator,
+                            auditLog.module(),
+                            operationType,
+                            target.targetType(),
+                            target.targetId(),
+                            target.targetDesc(),
+                            success,
+                            resultMessage,
+                            target.detail(),
+                            clientIp));
+        }
     }
 
     private static String clientIp() {

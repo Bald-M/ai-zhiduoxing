@@ -15,6 +15,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotBlank;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -54,7 +55,7 @@ public class ProbeController {
         return ApiResponse.ok();
     }
 
-    /** 操作日志探针：先填写操作对象，再按 outcome 成功或失败。rollback 在事务中写入一个角色后抛出业务异常，用于验证失败日志不随业务回滚。 */
+    /** 操作日志探针：先填写操作对象（multi 前缀为多对象），再按 outcome 成功或失败。rollback 在事务中写入一个角色后抛出业务异常，用于验证失败日志不随业务回滚。 */
     @PostMapping("/api/admin/probe/audit")
     @RequirePermission("course:update")
     @AuditLog(module = "course", operationType = OperationType.UPDATE)
@@ -63,6 +64,19 @@ public class ProbeController {
         AuditContext.setTarget("COURSE", 7L, request.name());
         AuditContext.setDetail(Map.of("before", 1, "after", 2));
         switch (outcome) {
+            case "multi", "multi-conflict" ->
+                    AuditContext.setTargets(
+                            List.of(
+                                    new AuditContext.Target(
+                                            "COURSE", 1L, request.name() + "-1", null),
+                                    new AuditContext.Target(
+                                            "COURSE", 2L, request.name() + "-2", Map.of("n", 2))));
+            case "multi-empty", "multi-empty-conflict" -> AuditContext.setTargets(List.of());
+            default -> {
+                // 单对象日志
+            }
+        }
+        switch (outcome.replace("multi-empty-", "").replace("multi-", "")) {
             case "conflict" -> throw new BizException(ProbeErrorCodes.PROBE_CONFLICT);
             case "service-validation" -> throw new BizException(CommonErrorCode.VALIDATION_FAILED);
             case "service-forbidden" -> throw new BizException(CommonErrorCode.FORBIDDEN);
