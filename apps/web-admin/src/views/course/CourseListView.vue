@@ -620,16 +620,19 @@ onMounted(() => {
 
 .course-table {
   min-height: 160px;
-  --course-columns: 24px minmax(0, 1fr) 168px 56px 104px 80px 140px;
+  overflow-x: auto;
+  --course-columns: 24px minmax(200px, 1fr) 168px 56px 104px 80px 140px;
 }
 
 .course-table.is-readonly {
-  --course-columns: 24px minmax(0, 1fr) 168px 56px 104px 80px;
+  --course-columns: 24px minmax(200px, 1fr) 168px 56px 104px 80px;
 }
 
 .course-table__head,
 .course-table__row {
   display: grid;
+  /* 窄屏时表格横向滚动，课程名列不被挤没 */
+  min-width: min-content;
   grid-template-columns: var(--course-columns);
   align-items: center;
   column-gap: 16px;
@@ -736,6 +739,8 @@ onMounted(() => {
 }
 
 .course-table__delete-disabled {
+  /* 与链接按钮同宽，操作列各行对齐 */
+  padding: 0 3px;
   color: #c4ccc8;
   font-size: 14px;
   font-weight: 600;

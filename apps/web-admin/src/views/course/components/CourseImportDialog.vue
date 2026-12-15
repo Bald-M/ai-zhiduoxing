@@ -27,6 +27,12 @@ watch(visible, (open) => {
   if (open) reset()
 })
 
+const successText = computed(() =>
+  result.value
+    ? `新增 ${result.value.importedCourseCount} 门课程、${result.value.importedLessonCount} 个课时，已排在各自学科阶段的最后，状态为启用。`
+    : '',
+)
+
 function reset() {
   file.value = null
   uploading.value = false
@@ -122,10 +128,7 @@ function retry() {
 
     <div v-else-if="stage === 'success'" class="import-result">
       <p class="import-result__title">导入成功</p>
-      <p class="import-result__text">
-        新增 {{ result!.importedCourseCount }} 门课程、{{ result!.importedLessonCount }} 个课时，
-        已排在各自学科阶段的最后，状态为启用。
-      </p>
+      <p class="import-result__text">{{ successText }}</p>
     </div>
 
     <template v-else>

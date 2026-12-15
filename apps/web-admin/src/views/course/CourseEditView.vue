@@ -90,6 +90,13 @@ const stageChanged = computed(
   () => course.value !== null && form.subjectStageId !== course.value.stage.subjectStageId,
 )
 
+const stageChangeNote = computed(() => {
+  const routeCount = course.value?.referencedRoutes.length ?? 0
+  return routeCount > 0
+    ? `更换阶段后，课程会排到新阶段的最后，并影响引用它的 ${routeCount} 条学习路线的面试范围`
+    : '更换阶段后，课程会排到新阶段的最后'
+})
+
 function fillForm(detail: CourseDetail | null) {
   form.subjectStageId = detail?.stage.subjectStageId
   form.name = detail?.name ?? ''
@@ -133,9 +140,6 @@ async function loadSubjects() {
     ElMessage.error('学科阶段加载失败，请刷新页面重试')
   }
 }
-
-watch(courseId, load, { immediate: true })
-loadSubjects()
 
 function goBack() {
   router.push({ name: 'courses' })
@@ -429,6 +433,10 @@ async function onDragEnd(event: DragEvent) {
     await load()
   }
 }
+
+// 放在最后：load 用到上面声明的课时编辑状态
+watch(courseId, load, { immediate: true })
+loadSubjects()
 </script>
 
 <template>
@@ -496,10 +504,7 @@ async function onDragEnd(event: DragEvent) {
               </el-option-group>
             </el-select>
             <p v-if="stageChanged" class="course-basic__note">
-              更换阶段后，课程会排到新阶段的最后
-              <template v-if="course!.referencedRoutes.length > 0">
-                ，并影响引用它的 {{ course!.referencedRoutes.length }} 条学习路线
-              </template>
+              {{ stageChangeNote }}
             </p>
           </el-form-item>
           <el-form-item label="课程名称" prop="name" :error="fieldErrors.name">
@@ -936,12 +941,14 @@ async function onDragEnd(event: DragEvent) {
 }
 
 .lesson-table {
-  --lesson-columns: 24px 40px minmax(0, 1fr) minmax(0, 1.3fr) 72px 132px;
+  overflow-x: auto;
+  --lesson-columns: 24px 40px minmax(120px, 1fr) minmax(180px, 1.3fr) 72px 112px;
 }
 
 .lesson-table__head,
 .lesson-table__row {
   display: grid;
+  min-width: min-content;
   grid-template-columns: var(--lesson-columns);
   align-items: center;
   column-gap: 12px;
