@@ -23,6 +23,7 @@
         <springdoc.version>2.10.1</springdoc.version>
         <archunit.version>1.5.1</archunit.version>
         <spotless.version>3.12.0</spotless.version>
+        <poi.version>5.4.1</poi.version>
     </properties>
 
     <dependencyManagement>
@@ -55,6 +56,13 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-aop</artifactId>
+        </dependency>
+
+        <!-- Excel 导入导出（课程导入，API 设计 ADM-91、ADM-92） -->
+        <dependency>
+            <groupId>org.apache.poi</groupId>
+            <artifactId>poi-ooxml</artifactId>
+            <version>${poi.version}</version>
         </dependency>
 
         <!-- 数据访问：PostgreSQL + MyBatis-Plus + Flyway -->

@@ -27,6 +27,14 @@ export interface HttpClient {
   put<T>(url: string, body?: unknown, config?: AxiosRequestConfig): Promise<T>
   patch<T>(url: string, body?: unknown, config?: AxiosRequestConfig): Promise<T>
   delete<T>(url: string, config?: AxiosRequestConfig): Promise<T>
+  /** 下载文件（如导入模板）；失败时后端仍返回统一 JSON，按普通错误处理 */
+  download(url: string, config?: AxiosRequestConfig): Promise<DownloadedFile>
+}
+
+export interface DownloadedFile {
+  blob: Blob
+  /** 取自 Content-Disposition 的文件名；没有时为 null */
+  fileName: string | null
 }
 
 const NETWORK_ERROR_MESSAGE = '网络异常，请检查网络后重试'
@@ -57,6 +65,28 @@ function toApiError(error: AxiosError): ApiError {
     )
   }
   return new ApiError('HTTP_' + response.status, UNKNOWN_ERROR_MESSAGE, response.status)
+}
+
+/** 下载请求失败时响应体是 Blob：是 JSON 时解析出统一错误结构 */
+async function readBlobError(error: AxiosError): Promise<AxiosError> {
+  const data = error.response?.data
+  if (data instanceof Blob && data.type.includes('json')) {
+    try {
+      error.response!.data = JSON.parse(await data.text())
+    } catch {
+      // 解析失败按未知错误处理
+    }
+  }
+  return error
+}
+
+/** 优先取 RFC 5987 的 filename*=UTF-8''...，其次 filename="..." */
+function fileNameFrom(disposition: string | undefined): string | null {
+  if (!disposition) return null
+  const encoded = /filename\*=UTF-8''([^;]+)/i.exec(disposition)
+  if (encoded) return decodeURIComponent(encoded[1]!)
+  const plain = /filename="?([^";]+)"?/i.exec(disposition)
+  return plain ? plain[1]! : null
 }
 
 /**
@@ -104,7 +134,8 @@ export function createHttpClient(options: HttpClientOptions): HttpClient {
       }
       return response
     },
-    (error: AxiosError) => handleError(toApiError(error), error.config?.silent),
+    async (error: AxiosError) =>
+      handleError(toApiError(await readBlobError(error)), error.config?.silent),
   )
 
   async function send<T>(config: AxiosRequestConfig): Promise<T> {
@@ -118,5 +149,17 @@ export function createHttpClient(options: HttpClientOptions): HttpClient {
     put: (url, body, config) => send({ ...config, method: 'PUT', url, data: body }),
     patch: (url, body, config) => send({ ...config, method: 'PATCH', url, data: body }),
     delete: (url, config) => send({ ...config, method: 'DELETE', url }),
+    download: async (url, config) => {
+      const response = await instance.request<Blob>({
+        ...config,
+        method: 'GET',
+        url,
+        responseType: 'blob',
+      })
+      return {
+        blob: response.data,
+        fileName: fileNameFrom(response.headers['content-disposition'] as string | undefined),
+      }
+    },
   }
 }

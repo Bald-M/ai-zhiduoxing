@@ -31,6 +31,8 @@ import org.springframework.web.context.request.ServletRequestAttributes;
  *
  * <p>参数校验失败（400）、未登录（401）、缺少权限点（403 FORBIDDEN）不记：前两者和权限拦截都发生在进入方法之前，切面不会执行；Service 内抛出的同类异常也跳过。
  * 业务规则拒绝的 403（如 SUPER_ADMIN_REQUIRED，越权操作超级管理员）记为失败，便于审计越权尝试。
+ *
+ * <p>导入接口（IMPORT）的业务失败一律记录，包括 400 的文件不合规、数据行校验失败（失败行写入 detail，需求 5.4）。
  */
 @Aspect
 @Component
@@ -62,7 +64,8 @@ class AuditLogAspect {
             write(auditLog, entry, true, null);
             return result;
         } catch (Throwable ex) {
-            failureMessage(ex).ifPresent(message -> write(auditLog, entry, false, message));
+            failureMessage(ex, isImport(auditLog, entry))
+                    .ifPresent(message -> write(auditLog, entry, false, message));
             throw ex;
         } finally {
             AuditContext.end();
@@ -70,10 +73,11 @@ class AuditLogAspect {
     }
 
     /** 与全局异常处理返回的 message 一致；不需要记日志的异常返回空。 */
-    private Optional<String> failureMessage(Throwable ex) {
+    private Optional<String> failureMessage(Throwable ex, boolean importOperation) {
         if (ex instanceof BizException biz) {
             boolean unlogged =
-                    UNLOGGED_STATUSES.contains(biz.getErrorCode().httpStatus())
+                    (!importOperation
+                                    && UNLOGGED_STATUSES.contains(biz.getErrorCode().httpStatus()))
                             || biz.getErrorCode() == CommonErrorCode.FORBIDDEN;
             return unlogged ? Optional.empty() : Optional.of(biz.getMessage());
         }
@@ -85,6 +89,12 @@ class AuditLogAspect {
             errorCode = uniqueConstraintErrorResolver.resolve(duplicate).orElse(errorCode);
         }
         return Optional.of(errorCode.defaultMessage());
+    }
+
+    private static boolean isImport(AuditLog auditLog, AuditContext.Entry entry) {
+        OperationType type =
+                entry.operationType != null ? entry.operationType : auditLog.operationType();
+        return type == OperationType.IMPORT;
     }
 
     private void write(
