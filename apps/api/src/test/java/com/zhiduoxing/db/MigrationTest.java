@@ -33,7 +33,7 @@ class MigrationTest {
                                 "SELECT version FROM flyway_schema_history WHERE success ORDER BY"
                                         + " installed_rank",
                                 String.class))
-                .containsExactly("1", "2");
+                .containsExactly("1", "2", "3");
         assertThat(
                         jdbc.queryForObject(
                                 "SELECT count(*) FROM information_schema.tables WHERE table_schema"
@@ -51,8 +51,16 @@ class MigrationTest {
 
     @Test
     void seedDataMatchesApiDesign() {
+        // V1 的 42 个权限点，加 V3 补充的 course:import
         assertThat(jdbc.queryForObject("SELECT count(*) FROM sys_permission", Integer.class))
-                .isEqualTo(42);
+                .isEqualTo(43);
+        assertThat(
+                        jdbc.queryForList(
+                                "SELECT r.code FROM sys_role_permission rp JOIN sys_role r ON r.id"
+                                        + " = rp.role_id JOIN sys_permission p ON p.id ="
+                                        + " rp.permission_id WHERE p.code = 'course:import'",
+                                String.class))
+                .containsExactly("CONTENT_OPERATOR");
         assertThat(jdbc.queryForList("SELECT code FROM sys_role ORDER BY id", String.class))
                 .containsExactly(
                         "SUPER_ADMIN", "CONTENT_OPERATOR", "QUESTION_EDITOR", "STUDENT_OPERATOR");

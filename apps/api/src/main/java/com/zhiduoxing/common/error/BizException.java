@@ -42,6 +42,12 @@ public class BizException extends RuntimeException {
                 List.copyOf(errors));
     }
 
+    /** 带明细的失败，如导入失败行（errors[].row）。 */
+    public static BizException withErrors(
+            ErrorCode errorCode, String message, List<ErrorItem> errors) {
+        return new BizException(errorCode, message, null, List.copyOf(errors));
+    }
+
     public ErrorCode getErrorCode() {
         return errorCode;
     }

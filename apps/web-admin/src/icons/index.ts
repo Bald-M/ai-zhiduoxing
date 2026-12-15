@@ -3,7 +3,10 @@
  * 新增图标在此登记后再使用，其他文件不直接引入 lucide-vue-next（ESLint 约束）。
  */
 export {
+  ArrowLeft as IconArrowLeft,
   Check as IconCheck,
+  CircleAlert as IconCircleAlert,
+  FileSpreadsheet as IconFileSpreadsheet,
   ChevronRight as IconChevronRight,
   Eye as IconEye,
   GripVertical as IconGripVertical,
@@ -12,6 +15,7 @@ export {
   LayoutDashboard as IconLayoutDashboard,
   Info as IconInfo,
   Library as IconLibrary,
+  ListVideo as IconListVideo,
   ListChecks as IconListChecks,
   Lock as IconLock,
   LogOut as IconLogOut,
@@ -22,9 +26,11 @@ export {
   Plus as IconPlus,
   Route as IconRoute,
   ScrollText as IconScrollText,
+  Search as IconSearch,
   Settings as IconSettings,
   Trash2 as IconTrash,
   ShieldUser as IconShieldUser,
+  Upload as IconUpload,
   User as IconUser,
   UserCog as IconUserCog,
   Users as IconUsers,
